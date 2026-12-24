@@ -1,7 +1,7 @@
 # Sign-in page redesign — December 24, 2026 release
 
-Status: **prepared and committed, not pushed or deployed.** Built directly on
-`3ea2ade`, the revision last recorded as live.
+Status: **deployed December 24, 2026.** Runtime `a9f1483` is live at
+https://agri-lgu.online, installed by fast-forward from `3ea2ade`.
 
 ## What changes
 
@@ -34,7 +34,18 @@ Run on a clean copy of commit `f08b4e2`, without the other local work:
   no sideways scrolling. Both served assets matched the commit.
 - Not tested: a browser-saved login, physical phones, screen readers, or production.
 
-## Steps after owner authorization
+## Production receipt
+
+- Private backup verified before installing: 28 tables, 11,580 rows, plus the previous
+  view, stylesheet and revision, in `~/.private/signin-release-20261224`.
+- After installing: 28 tables and 11,580 rows, environment file unchanged, tracked files
+  clean, maintenance mode off, no December 23-24 errors in the application log.
+- `/login`, `/farmer-portal/login` and the Mayantoc LGU sign-in returned 200 in Chrome
+  with no page errors. Both public assets match Git byte for byte.
+- No migration, account, environment or general cache operation ran.
+- Not done: a real office or farmer sign-in on the live site. No test login was submitted.
+
+## Steps followed
 
 1. Push the reviewed commit to GitHub `main` as a fast-forward.
 2. On Hostinger, record the current revision and confirm the tracked files are clean.

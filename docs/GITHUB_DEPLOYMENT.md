@@ -1,9 +1,9 @@
 # GitHub-to-Hostinger deployment
 
-## Prepared sign-in page release — December 24, 2026 (not deployed)
+## Verified sign-in page release — December 24, 2026
 
-View, stylesheet and one new image only; no migration or configuration change. Follow
-[the release steps](SIGN_IN_RELEASE_2026_12_24.md).
+Runtime `a9f1483`: view, stylesheet and one new image only; no migration or configuration
+change. See [the receipt](SIGN_IN_RELEASE_2026_12_24.md).
 
 ## Primary production domain — October 27, 2026
 

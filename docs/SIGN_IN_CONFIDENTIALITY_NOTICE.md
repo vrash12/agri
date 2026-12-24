@@ -1,6 +1,6 @@
 # Sign-in confidentiality notice
 
-December 24, 2026 layout follow-up (release prepared, not deployed): the unchanged notice and required checkbox now sit **above** the Sign In button, so people meet the requirement before submitting. This supersedes the placement described below; wording, validation and server checks are unchanged.
+December 24, 2026 layout follow-up (deployed in `a9f1483`): the unchanged notice and required checkbox now sit **above** the Sign In button, so people meet the requirement before submitting. This supersedes the placement described below; wording, validation and server checks are unchanged.
 
 Implemented September 21, 2026 at the owner's request. The office `/login` page
 shows a notice below the Sign In button. It states that access is
