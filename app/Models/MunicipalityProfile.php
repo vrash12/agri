@@ -12,6 +12,9 @@ class MunicipalityProfile extends Model
         'latitude', 'longitude', 'signatory_name', 'signatory_title',
     ];
 
+    /** The private storage path of the signatory's signature never leaves through serialization. */
+    protected $hidden = ['signatory_signature_path'];
+
     protected $casts = ['municipality_id' => 'integer', 'latitude' => 'decimal:7', 'longitude' => 'decimal:7'];
 
     public function municipality(): BelongsTo

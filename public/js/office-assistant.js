@@ -114,13 +114,18 @@
     // the page body. Preserve any deliberate move to another dialog control.
     if (document.activeElement === origin || document.activeElement === document.body) input.focus();
   }
-  function keepReading(atBottom) {
-    if (atBottom) {
-      body.scrollTop = body.scrollHeight;
-      jump.hidden = true;
-    } else {
+  function keepReading(atBottom, anchor) {
+    if (!atBottom) {
       jump.hidden = false;
+      return;
     }
+    const end = Math.max(0, body.scrollHeight - body.clientHeight);
+    // Follow a reply only until its first line reaches the top of the chat, so a
+    // long answer is read from its start; Jump to latest still reaches the end.
+    const measurable = anchor && typeof anchor.getBoundingClientRect === 'function' && typeof body.getBoundingClientRect === 'function';
+    const start = measurable ? anchor.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 8 : end;
+    body.scrollTop = Math.min(end, Math.max(0, start));
+    jump.hidden = body.scrollTop >= end - 1;
   }
   function message(role, text, source, guideId = activeGuide.id) {
     const atBottom = nearBottom();
@@ -240,7 +245,7 @@
     const restoreFocus = document.activeElement === current.button;
     current.button.remove();
     refreshControls();
-    keepReading(nearBottom());
+    keepReading(nearBottom(), current.reply.entry);
     if (announceReady) announce('Reply ready.');
     if (restoreFocus && dialog.open && !sessionExpired) input.focus();
   }
@@ -285,7 +290,7 @@
         target.node.hidden = !visible;
         remaining -= target.characters.length;
       });
-      keepReading(atBottom);
+      keepReading(atBottom, current.reply.entry);
       if (current.shown >= length) finishReveal();
       else current.timer = window.setTimeout(tick, 24);
     }
@@ -315,7 +320,7 @@
     const records = data.source === 'records' && data.evidence && typeof data.evidence === 'object'
       && !Array.isArray(data.evidence) ? data.evidence : null;
     const sources = records
-      ? (Array.isArray(records.sources) ? records.sources : []).slice(0, 8)
+      ? (Array.isArray(records.sources) ? records.sources : []).slice(0, 12)
         .filter(source => boundedText(source?.title, 120))
       : (Array.isArray(data.sources) ? data.sources : []).slice(0, 3)
         .filter(source => typeof source?.id === 'string' && /^[a-z0-9-]{1,80}$/.test(source.id)
@@ -468,7 +473,7 @@
     }
     if (animate) revealReply(reply);
     refreshControls();
-    keepReading(atBottom);
+    keepReading(atBottom, reply.entry);
   }
   function retryReply(reply, text, request) {
     showReply(reply, text);

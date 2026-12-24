@@ -10,6 +10,12 @@ final class AssistantIntentResolver
     public function __construct(private AssistantReportRequest $reports = new AssistantReportRequest, private AssistantAgriculture $agriculture = new AssistantAgriculture, private AssistantRecordTopics $recordTopics = new AssistantRecordTopics, private AssistantRecordFocus $focus = new AssistantRecordFocus) {}
 
     /** @return array{task:string,year:int,farmer_id?:int|null,focus?:string|null,search?:string,topic?:string,style?:string,kind?:string,language?:string,clarification?:string,clarification_kind?:string,help_topics?:list<string>,reset_context?:bool,references?:array{task:string,year:int,farmer_id:int|null,pending_scope?:string}} */
+    /** Map tools named by their on-screen labels. */
+    private const MAP_ASSISTANT_PATTERN = '/\bask\s+the\s+map\b|\bfield[- ]?visit\s+priorit(?:y|ies)\b|\bvisit[- ]priority\b|\bparcel\s+(?:summary|briefing)\b|\bmap\s+(?:questions?|assistant)\b/iu';
+
+    /** The Reports archive and dashboard comparison, as features rather than record subsets. */
+    private const PERIOD_REPORTS_PATTERN = '/\b(?:monthly|period|automatic|generated|quarterly|annual)\s+reports?\b|\breports?\s+(?:archive|page|module)\b|\b(?:generate|print|download|export|open|find)\s+(?:a\s+|the\s+|our\s+)?reports?\b|\bcompar\w*\s+(?:the\s+|our\s+)?municipalit(?:y|ies)\b|\bmunicipality\s+comparison\b/iu';
+
     public function resolve(string $message, array $context, string $module, int $currentYear): array
     {
         $text = AssistantUtterance::normalize($message);
@@ -47,7 +53,8 @@ final class AssistantIntentResolver
         if ($agriculture = $this->agriculture->resolve($text, $year, $language)) {
             return $agriculture;
         }
-        $recordTopic = $this->recordTopics->resolve($text);
+        $recordTopic = AssistantUtterance::scopedOverview($text) ? 'summary' : $this->recordTopics->resolve($text);
+        $farmerDossier = AssistantUtterance::farmerDossier($text);
         if ($style = $this->helpFollowUpStyle($text)) {
             if (($context['task'] ?? null) === 'identity') {
                 return ['task' => 'identity', 'kind' => 'capabilities', 'year' => $year, 'language' => $language];
@@ -65,6 +72,12 @@ final class AssistantIntentResolver
             $topic = $this->pageTopic($module);
 
             return ['task' => 'help', 'topic' => $topic, 'year' => $year, 'language' => $language, 'style' => $this->requestedStyle($text)];
+        }
+        // "How do I compare municipalities?" or "Where are the monthly reports?"
+        // asks how a feature works; it must not become a period or area subset.
+        if (preg_match('/^(?:how\s+(?:do|can|should|to)|where\s+(?:are|is|do|can)|what\s+(?:is|are|does)|paano|saan|ano\s+ang|explain|tell\s+me\s+about|can\s+I)\b/iu', $text)
+            && ($featureTopic = preg_match(self::MAP_ASSISTANT_PATTERN, $text) ? 'map-assistant' : (preg_match(self::PERIOD_REPORTS_PATTERN, $text) ? 'period-reports' : null))) {
+            return ['task' => 'help', 'topic' => $featureTopic, 'year' => $year, 'language' => $language, 'style' => $this->requestedStyle($text)];
         }
         if (AssistantUtterance::indexComparison($text)) {
             return ['task' => 'help', 'topic' => 'satellite-indices', 'year' => $year, 'language' => $language, 'style' => $this->requestedStyle($text)];
@@ -84,7 +97,7 @@ final class AssistantIntentResolver
             || (bool) preg_match('/^(?:dashboard|weather|cooperatives?|machinery|backups?|audit\s+trail|geofences?|e?agrilgu|rag|assistant\s+privacy)[.!?\s]*$/iu', $text);
         $workflow = $workflow || (bool) preg_match('/^(?:what\s+(?:is|does|are)|how\s+(?:is|are))\s+(?:(?:the|a|an)\s+)?(?:ndmi|savi|evi)\b|^(?:ndvi|ndmi|savi|evi)[.!?\s]*$/iu', $text);
         $workflow = $workflow || (bool) preg_match('/^(?:what\s+about\s+)?(?:ndvi|ndmi|savi|evi)[.!?\s]*$|^(?:(?:what\s+is|why\s+is|why\s+does)\s+)?(?:the\s+)?(?:el\s+ni[ñn]o(?:\s+readiness)?|climate\s+risk|drought\s+dashboard)\b/iu', $text);
-        if ($workflow && $recordTopic === null) {
+        if ($workflow && $recordTopic === null && ! $farmerDossier) {
             if (preg_match('/\b(?:and|also|then|at|pati|tsaka)\s+(?:summarize|show|report|count|buod|ibuod|ipakita|bilangin)\b/iu', $text)) {
                 return $this->clarify('Would you like system instructions or a records report first? I can handle one task at a time.', $year);
             }
@@ -109,6 +122,11 @@ final class AssistantIntentResolver
             if (preg_match('/\b(?:19|20|21)\d{2}\b|\b(?:last|previous|prior|this|current)\s+year\b|\b(?:nakaraang|ngayong)\s+taon\b/iu', $text)) {
                 return $this->dataQualityYearClarification($year);
             }
+            // The review covers the account's whole area; a named place must not widen to it.
+            if ($this->requestsDifferentScope($text)) {
+                return $this->clarify($this->barangayScopeMessage($text)
+                    ?? 'I can review data quality for your account’s whole area only. Use the farmer registry’s location filters for one place, or ask again without the location.', $year) + ['reset_context' => true];
+            }
 
             return ['task' => 'data-quality', 'year' => $year, 'farmer_id' => null];
         }
@@ -127,8 +145,19 @@ final class AssistantIntentResolver
             return $period;
         }
         $year = $period;
+        $explicitPeriod = preg_match('/(?<![\p{L}\d-])\d{4}(?![\p{L}\d-])/u', $text) || preg_match('/\b(?:(?:same|that|last|previous|prior|this|current) year|(?:parehong|nakaraang|ngayong) taon|taong iyon)\b/iu', $text);
+        // This exact request still passes private-field, subset, place and
+        // period checks above. The local reader reauthorizes the selected ID.
+        if ($farmerDossier) {
+            if ($explicitPeriod && ($currentTopic = AssistantUtterance::farmerDossierCurrentTopic($text)) !== null) {
+                return $this->currentSnapshotClarification($currentTopic, $year);
+            }
+
+            return empty($context['farmer_id'])
+                ? $this->clarify('Which farmer do you mean? Type “Find farmer” followed by their name or AgriLGU ID, then choose the matching record to read their full record summary.', $year)
+                : ['task' => 'farmer', 'year' => $year, 'farmer_id' => (int) $context['farmer_id']];
+        }
         if ($recordTopic !== null) {
-            $explicitPeriod = preg_match('/(?<![\p{L}\d-])\d{4}(?![\p{L}\d-])/u', $text) || preg_match('/\b(?:(?:same|that|last|previous|prior|this|current) year|(?:parehong|nakaraang|ngayong) taon|taong iyon)\b/iu', $text);
             if ($explicitPeriod && ($clarification = $this->currentSnapshotClarification($recordTopic, $year))) {
                 return $clarification;
             }
@@ -406,6 +435,8 @@ final class AssistantIntentResolver
     private function helpTopic(string $text, string $module): ?string
     {
         return match (true) {
+            (bool) preg_match(self::MAP_ASSISTANT_PATTERN, $text) => 'map-assistant',
+            (bool) preg_match(self::PERIOD_REPORTS_PATTERN, $text) => 'period-reports',
             (bool) preg_match('/\b(?:outside[ -]lgu|delisted|registry\s+(?:sources?|sections?)|workbook\s+sections?)\b/iu', $text) => 'registry-sections',
             (bool) preg_match('/\b(?:lgu\s+(?:profiles?|websites?|settings)|office\s+(?:profiles?|details)|issuer\s+settings)\b/iu', $text) => 'lgu-settings',
             (bool) preg_match('/\bprivacy\b|\b(?:send|share|sent|shared)\b.+\b(?:openai|ai|provider)\b|\b(?:openai|provider)\b.+\b(?:record|records|data|conversation)\b|\b(?:protect|protected|protecting)\s+(?:farmer\s+)?(?:data|records)\b/iu', $text) => 'assistant-privacy',
@@ -432,7 +463,7 @@ final class AssistantIntentResolver
             (bool) preg_match('/\bfarmer\s+portal\b/iu', $text) || ((bool) preg_match('/\b(farmer|farmers|portal|magsasaka)\b/iu', $text) && (bool) preg_match('/\b(login|log\s*in|sign\s*in|password)\b/iu', $text)) => 'farmer-login',
             (bool) preg_match('/\b(card|cards|qr|signature|id)\b/iu', $text) => 'farmer-id',
             (bool) preg_match('/\b(access|permission|permissions|role|roles|account|accounts|login|sign\s*in)\b/iu', $text) => 'access',
-            (bool) preg_match('/\b(farmer|farmers|magsasaka)\b/iu', $text) && (bool) preg_match('/\b(registry|profile|profiles|register|registration|import|upload|workbook|spreadsheet|excel)\b/iu', $text) => 'farmer-registry',
+            (bool) preg_match('/\b(farmer|farmers|magsasaka)\b/iu', $text) && (bool) preg_match('/\b(registry|profile|profiles|register|registration|import|upload|workbook|spreadsheet|excel|add|adding|encode|encoding|enroll|enrol|create|new|magdagdag|idagdag|magrehistro|irehistro|i-encode|mag-encode)\b/iu', $text) => 'farmer-registry',
             (bool) preg_match('/\b(crop|crops|corn|maize|rice|planted|planting|mais|palay|pananim)\b/iu', $text) => 'crop-drawing',
             (bool) preg_match('/\b(parcel|parcels|plot|plots|boundary|boundaries|map|mapping|field\s+boundary|lupa|mapa|hangganan)\b/iu', $text) => 'parcel-drawing',
             $module === 'assistance' && (bool) preg_match('/\b(import|upload|workbook|spreadsheet|excel)\b/iu', $text) => 'seed-import',
@@ -468,8 +499,10 @@ final class AssistantIntentResolver
         // Only a complete account-relative phrase is removable. A name or
         // unknown qualifier after "our LGU" must still trigger clarification.
         $period = '(?:(?:for|in|during|from|sa|noong|ng)\s+)?(?:\d{4}|(?:the\s+)?(?:same|that|this|current|previous|prior|last)\s+year|(?:parehong|nakaraang|kasalukuyang|ngayong)\s+taon|taong\s+iyon)';
-        $text = preg_replace('/(?:\b(?:in|for|within|from|sa|at)\s+)?\b(?:my|our|own|current|assigned|permitted|ating|aming)\s+(?:(?:current|assigned|permitted)\s+)?(?:office|area|scope|system|lgu)\b(?=[.!?\s]*$|\s+'.$period.'[.!?\s]*$)/iu', '', $text);
-        $text = preg_replace('/\b(?:in|sa)\s+(?:the\s+)?(?:system|records|register)\b/iu', '', $text);
+        // "Our municipality/town" is the account's own area, like "our LGU";
+        // a named place is never removed here.
+        $text = preg_replace('/(?:\b(?:in|for|within|from|sa|at)\s+)?\b(?:my|our|own|current|assigned|permitted|ating|aming)\s+(?:(?:current|assigned|permitted)\s+)?(?:office|area|scope|system|lgu|municipality|town|city|bayan|registry|register|records|data)\b(?=[.!?\s]*$|\s+'.$period.'[.!?\s]*$)/iu', '', $text);
+        $text = preg_replace('/\b(?:in|sa)\s+(?:the\s+)?(?:system|(?:farmers?\s+)?(?:records|register|registry))\b(?!\s+(?:of|for|in|from|ng|sa)\b)/iu', '', $text);
         $text = preg_replace('/\b(?:in|for|during|from|sa|noong|ng)\s+(?:the\s+)?(?:same|that|this|current|previous|prior|last)\s+year\b/iu', '', $text);
         $text = preg_replace('/\b(?:sa|noong|ng)\s+(?:parehong|nakaraang|kasalukuyang)\s+taon\b|\b(?:sa|noong|ng)\s+(?:ngayong\s+taon|taong\s+iyon)\b/iu', '', $text);
 
@@ -584,7 +617,8 @@ final class AssistantIntentResolver
         foreach (['assistance' => '/\b(assistance|seed|seeds|distribution|distributions|release|releases|binhi|ayuda)\b/iu',
             'harvests' => '/\b(harvest|harvests|production|ani)\b/iu',
             'animal-health' => '/\b(animal|animals|vaccination|vaccinations|deworming|hayop|veterinary)\b/iu',
-            'farmers' => '/\b(farmer|farmers|parcel|parcels|plot|plots|mapping|magsasaka|lupa)\b/iu'] as $task => $pattern) {
+            // The registry report leads with saved parcels and their mapped hectares.
+            'farmers' => '/\b(farmer|farmers|parcel|parcels|plot|plots|mapping|mapped|magsasaka|lupa)\b/iu'] as $task => $pattern) {
             if (preg_match($pattern, $text)) {
                 $tasks[] = $task;
             }

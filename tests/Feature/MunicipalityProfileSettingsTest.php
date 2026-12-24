@@ -91,6 +91,7 @@ class MunicipalityProfileSettingsTest extends TestCase
             $table->timestamps();
         });
         (require database_path('migrations/2026_10_19_000100_create_municipality_profiles_table.php'))->up();
+        (require database_path('migrations/2026_12_22_000100_add_signatory_signature_to_municipality_profiles.php'))->up();
         (require database_path('migrations/2026_10_19_000200_create_municipality_websites_table.php'))->up();
         (require database_path('migrations/2026_08_19_000300_create_audit_logs_table.php'))->up();
         Schema::table('audit_logs', fn (Blueprint $table) => $table->unsignedBigInteger('province_id')->nullable());
@@ -201,7 +202,13 @@ class MunicipalityProfileSettingsTest extends TestCase
         $response->assertOk()->assertSee('LOCAL AGRICULTURE OFFICE')->assertSee('SAMPLE LGU HEAD')
             ->assertSee('https://example.test/lgu')->assertSee('Sample Municipal Hall')->assertSee(route('settings.lgu.logo', 1), false)
             ->assertSee(route('farmers.public-land', $farmer->public_map_token), false)->assertSee('Cardholder')->assertSee('not a substitute for a Philippine national government ID');
-        $this->asRole(User::ROLE_MUNICIPAL_STAFF, 2)->get(route('farmers.id-card', $foreign))->assertOk()->assertDontSee('Sample LGU Head')->assertDontSee('https://example.test/lgu');
+        // The uploaded LGU logo is on both sides: the front heading and the back's office band.
+        $logo = route('settings.lgu.logo', 1);
+        $response->assertSee('farmer-card-lgu-logo" src="'.$logo.'" alt="Ramos LGU logo"', false)
+            ->assertSee('<span class="farmer-card-issuer-seal"><img src="'.$logo.'" alt="Ramos LGU logo"></span>', false);
+        // Another LGU's card shows its own fallback logo there, never this one.
+        $this->asRole(User::ROLE_MUNICIPAL_STAFF, 2)->get(route('farmers.id-card', $foreign))->assertOk()->assertDontSee('Sample LGU Head')->assertDontSee('https://example.test/lgu')
+            ->assertDontSee($logo, false)->assertSee('<span class="farmer-card-issuer-seal"><img src="'.asset('images/da.jpg').'" alt="Department of Agriculture logo"></span>', false);
     }
 
     public function test_inactive_lgus_fail_closed_and_profile_removal_is_not_an_available_route(): void
@@ -542,6 +549,158 @@ class MunicipalityProfileSettingsTest extends TestCase
     private function loginPayload(User $user): array
     {
         return ['email' => $user->email, 'password' => 'synthetic-lgu-test-only', 'confidentiality_acknowledged' => 1];
+    }
+
+    public function test_signature_upload_needs_consent_and_a_named_signatory_and_is_cleaned_before_storage(): void
+    {
+        $this->asRole(User::ROLE_MUNICIPAL_HEAD);
+        $this->put(route('settings.lgu.update', 1), $this->data() + ['signature' => $this->signatureUpload()])->assertSessionHasErrors('signature_authorized');
+        $this->put(route('settings.lgu.update', 1), array_replace($this->data(), ['signatory_name' => null, 'signatory_title' => null, 'signature' => $this->signatureUpload(), 'signature_authorized' => 1]))->assertSessionHasErrors('signature');
+        // A blank picture, markup posing as an image and an oversized file are refused with nothing kept.
+        foreach ([UploadedFile::fake()->image('blank.png', 400, 200), UploadedFile::fake()->create('sign.svg', 10, 'image/svg+xml'), UploadedFile::fake()->image('huge.png', 400, 200)->size(4097), UploadedFile::fake()->image('tiny.png', 120, 40)] as $invalid) {
+            $this->put(route('settings.lgu.update', 1), $this->data() + ['signature' => $invalid, 'signature_authorized' => 1])->assertSessionHasErrors('signature');
+        }
+        $this->assertDatabaseCount('municipality_profiles', 0);
+        $this->assertCount(0, Storage::disk('local')->allFiles());
+
+        $this->put(route('settings.lgu.update', 1), $this->data() + ['signature' => $this->signatureUpload(), 'signature_authorized' => 1])
+            ->assertSessionHasNoErrors()->assertRedirect(route('settings.lgu.edit', 1));
+        $path = MunicipalityProfile::firstOrFail()->signatory_signature_path;
+        $this->assertMatchesRegularExpression('~^lgu-signatures/1/[a-zA-Z0-9]{40}\.png$~', $path);
+        // Grey paper became pure white and the wide margins were trimmed down to the strokes.
+        $stored = imagecreatefromstring(Storage::disk('local')->get($path));
+        $this->assertLessThan(700, imagesx($stored));
+        $this->assertLessThan(260, imagesy($stored));
+        $this->assertSame(0xFFFFFF, imagecolorat($stored, 0, 0) & 0xFFFFFF);
+        $this->assertLessThan(60, (imagecolorat($stored, (int) (imagesx($stored) / 2), (int) (imagesy($stored) / 2)) >> 16) & 0xFF);
+
+        $audit = DB::table('audit_logs')->where('module', 'LGU settings')->latest('id')->first();
+        $this->assertStringNotContainsString('lgu-signatures', json_encode($audit));
+        $this->assertTrue(json_decode($audit->metadata, true)['signature_changed']);
+        $this->get(route('settings.lgu.edit', 1))->assertOk()->assertSee('Replace signature')->assertSee('Remove stored signature')
+            ->assertSee(route('settings.lgu.signature', 1), false);
+    }
+
+    public function test_signature_is_served_only_to_office_accounts_of_that_lgu_with_restricted_headers(): void
+    {
+        $this->asRole(User::ROLE_MUNICIPAL_HEAD)->put(route('settings.lgu.update', 1), $this->data() + ['signature' => $this->signatureUpload(), 'signature_authorized' => 1])->assertSessionHasNoErrors();
+        $response = $this->get(route('settings.lgu.signature', 1));
+        $response->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('Content-Security-Policy', "default-src 'none'; sandbox")->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        $this->asRole(User::ROLE_MUNICIPAL_STAFF, 1)->get(route('settings.lgu.signature', 1))->assertOk();
+        $this->asRole(User::ROLE_MUNICIPAL_HEAD, 2)->get(route('settings.lgu.signature', 1))->assertNotFound();
+        $this->asRole(User::ROLE_SUPER_ADMIN, null, 2)->get(route('settings.lgu.signature', 1))->assertNotFound();
+        foreach ([User::ROLE_PROVINCIAL_VET, User::ROLE_GIS_EVALUATOR] as $role) {
+            $this->asRole($role, null, $role === User::ROLE_PROVINCIAL_VET ? 1 : null)->getJson(route('settings.lgu.signature', 1))->assertForbidden();
+        }
+        $this->asRole(User::ROLE_SUPER_ADMIN, null, 1, null, true)->getJson(route('settings.lgu.signature', 1))->assertForbidden();
+        Auth::logout();
+        $this->get(route('settings.lgu.signature', 1))->assertRedirect(route('login'));
+
+        // A tampered path or a file that is not an image is never delivered.
+        $profile = MunicipalityProfile::firstOrFail();
+        foreach (['../private-file.png', 'lgu-logos/1/abc.png', 'lgu-signatures/2/abc.png'] as $path) {
+            $profile->signatory_signature_path = $path;
+            $profile->save();
+            $this->asRole(User::ROLE_MUNICIPAL_HEAD)->get(route('settings.lgu.signature', 1))->assertNotFound();
+        }
+        $profile->signatory_signature_path = 'lgu-signatures/1/disguised.png';
+        $profile->save();
+        Storage::disk('local')->put($profile->signatory_signature_path, '<script>bad image</script>');
+        $this->get(route('settings.lgu.signature', 1))->assertNotFound();
+    }
+
+    public function test_signature_replacement_removal_and_conflicting_or_stale_requests_leave_no_stray_files(): void
+    {
+        $this->asRole(User::ROLE_MUNICIPAL_HEAD);
+        $send = fn (array $extra) => $this->put(route('settings.lgu.update', 1), array_replace($this->data(), $extra));
+        $send(['signature' => $this->signatureUpload(), 'signature_authorized' => 1])->assertSessionHasNoErrors();
+        $first = MunicipalityProfile::firstOrFail()->signatory_signature_path;
+        $send(['signature' => $this->signatureUpload(), 'signature_authorized' => 1])->assertSessionHasNoErrors();
+        $second = MunicipalityProfile::firstOrFail()->signatory_signature_path;
+        $this->assertNotSame($first, $second);
+        Storage::disk('local')->assertMissing($first);
+        $send(['signature' => $this->signatureUpload(), 'signature_authorized' => 1, 'remove_signature' => 1])->assertSessionHasErrors('signature');
+        $stale = $this->data();
+        $send(['office_name' => 'Renamed office'])->assertSessionHasNoErrors();
+        $this->put(route('settings.lgu.update', 1), $stale + ['signature' => $this->signatureUpload(), 'signature_authorized' => 1])->assertSessionHasErrors('_record_version');
+        $this->assertSame([$second], Storage::disk('local')->allFiles());
+        // Saving other details keeps the signature; removing it restores the ink line.
+        $this->assertSame($second, MunicipalityProfile::firstOrFail()->signatory_signature_path);
+        $send(['remove_signature' => 1])->assertSessionHasNoErrors();
+        $this->assertNull(MunicipalityProfile::firstOrFail()->signatory_signature_path);
+        $this->assertCount(0, Storage::disk('local')->allFiles());
+        $this->get(route('settings.lgu.signature', 1))->assertNotFound();
+    }
+
+    public function test_a_stored_signature_never_carries_over_to_a_different_or_cleared_signatory(): void
+    {
+        $this->asRole(User::ROLE_MUNICIPAL_HEAD);
+        $send = fn (array $extra) => $this->put(route('settings.lgu.update', 1), array_replace($this->data(), $extra));
+        $signed = ['signature' => $this->signatureUpload(), 'signature_authorized' => 1];
+        $send($signed)->assertSessionHasNoErrors();
+        // The same person retyped, or a new position, keeps the signature.
+        $send(['signatory_name' => '  sample   LGU head ', 'signatory_title' => 'OIC Municipal Agriculturist'])->assertSessionHasNoErrors()->assertSessionMissing('errors');
+        $this->assertNotNull(MunicipalityProfile::firstOrFail()->signatory_signature_path);
+        $response = $send(['signatory_name' => 'Another Officer']);
+        $response->assertSessionHasNoErrors();
+        $this->assertStringContainsString('signature was removed because the signatory changed', session('success'));
+        $this->assertNull(MunicipalityProfile::firstOrFail()->signatory_signature_path);
+        $this->assertCount(0, Storage::disk('local')->allFiles());
+        // A new signatory arriving together with their own signature is accepted in one save.
+        $send(['signatory_name' => 'Third Officer'] + $signed)->assertSessionHasNoErrors();
+        $this->assertNotNull(MunicipalityProfile::firstOrFail()->signatory_signature_path);
+        $this->assertStringNotContainsString('signature was removed', session('success'));
+        $send(['signatory_name' => null, 'signatory_title' => null])->assertSessionHasNoErrors();
+        $this->assertNull(MunicipalityProfile::firstOrFail()->signatory_signature_path);
+        $this->assertCount(0, Storage::disk('local')->allFiles());
+    }
+
+    public function test_farmer_cards_place_only_their_own_lgus_signature_on_the_back(): void
+    {
+        $this->asRole(User::ROLE_MUNICIPAL_HEAD)->put(route('settings.lgu.update', 1), $this->data() + ['signature' => $this->signatureUpload(), 'signature_authorized' => 1])->assertSessionHasNoErrors();
+        $this->asRole(User::ROLE_MUNICIPAL_HEAD, 2)->put(route('settings.lgu.update', 2), $this->data(2))->assertSessionHasNoErrors();
+        $farmer = Farmer::create(['municipality_id' => 1, 'first_name' => 'Sample', 'last_name' => 'Farmer']);
+        $foreign = Farmer::create(['municipality_id' => 2, 'first_name' => 'Other', 'last_name' => 'Farmer']);
+        $url = route('settings.lgu.signature', 1);
+        $this->asRole(User::ROLE_MUNICIPAL_STAFF, 1)->get(route('farmers.id-card', $farmer))->assertOk()
+            ->assertSee('class="farmer-card-signature-image" src="'.$url.'?v=', false)->assertSee('alt="Signature of Sample LGU Head"', false)
+            ->assertSee('"signature":"'.str_replace('/', '\\/', $url), false)->assertSee('SAMPLE LGU HEAD')
+            ->assertSee("Cardholder's signature", false)->assertSee('The cardholder signs above the left line before laminating.');
+        $this->asRole(User::ROLE_MUNICIPAL_STAFF, 2)->get(route('farmers.id-card', $foreign))->assertOk()
+            ->assertDontSee('farmer-card-signature-image', false)->assertSee('"signature":null', false)
+            ->assertSee('Sign above both lines before laminating.')->assertDontSee('settings/lgu/1/signature', false);
+    }
+
+    public function test_without_the_signature_column_settings_and_cards_keep_working_and_uploads_are_refused(): void
+    {
+        Schema::table('municipality_profiles', fn (Blueprint $table) => $table->dropColumn('signatory_signature_path'));
+        $this->asRole(User::ROLE_MUNICIPAL_HEAD)->get(route('settings.lgu.edit', 1))->assertOk()->assertDontSee('Upload signature')->assertSee('stored signatures are awaiting the database update');
+        $this->put(route('settings.lgu.update', 1), $this->data() + ['signature' => $this->signatureUpload(), 'signature_authorized' => 1])->assertSessionHasErrors('signature');
+        $this->put(route('settings.lgu.update', 1), $this->data())->assertSessionHasNoErrors();
+        $this->assertCount(0, Storage::disk('local')->allFiles());
+        $this->get(route('settings.lgu.signature', 1))->assertNotFound();
+        $farmer = Farmer::create(['municipality_id' => 1, 'first_name' => 'Sample', 'last_name' => 'Farmer']);
+        $this->get(route('farmers.id-card', $farmer))->assertOk()->assertSee('SAMPLE LGU HEAD')->assertDontSee('farmer-card-signature-image', false);
+    }
+
+    /** A synthetic "photo": dark pen strokes in the middle of a large sheet of light grey paper. */
+    private function signatureUpload(): UploadedFile
+    {
+        $image = imagecreatetruecolor(900, 520);
+        imagefill($image, 0, 0, imagecolorallocate($image, 214, 216, 211));
+        $ink = imagecolorallocate($image, 28, 30, 62);
+        imagesetthickness($image, 7);
+        foreach ([[250, 300, 330, 210], [330, 210, 400, 310], [400, 310, 470, 220], [470, 220, 560, 300], [560, 300, 660, 240], [240, 330, 680, 320]] as [$x1, $y1, $x2, $y2]) {
+            imageline($image, $x1, $y1, $x2, $y2, $ink);
+        }
+        imagefilledrectangle($image, 430, 250, 480, 280, $ink);
+        $path = tempnam(sys_get_temp_dir(), 'sig').'.png';
+        imagepng($image, $path);
+        imagedestroy($image);
+
+        return new UploadedFile($path, 'signature.png', 'image/png', null, true);
     }
 
     private function data(int $id = 1): array

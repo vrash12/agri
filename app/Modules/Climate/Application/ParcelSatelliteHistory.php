@@ -10,6 +10,12 @@ use Throwable;
 /** Bounded summaries of completed checks. Callers must authorize the parcel first. */
 final class ParcelSatelliteHistory
 {
+    /** Saved pictures older than this many days are discarded; the history itself expires after it. */
+    public const KEEP_DAYS = 90;
+
+    /** Most recent saved pictures kept per index. */
+    public const MAX_PICTURES = 90;
+
     public function remember(FarmPlot $plot, array $result): void
     {
         // Every operation is optional: even a cache/backend failure must leave the accepted check usable.
@@ -54,8 +60,8 @@ final class ParcelSatelliteHistory
                     $merged[$date] = $row;
                 }
                 ksort($merged);
-                $history[$index] = array_values(array_slice($merged, -90, null, true));
-                Cache::put($key, $history, now()->addDays(90));
+                $history[$index] = array_values(array_slice($merged, -self::MAX_PICTURES, null, true));
+                Cache::put($key, $history, now()->addDays(self::KEEP_DAYS));
             });
         } catch (Throwable) {
             // No provider retry is triggered by a history-cache failure.
@@ -73,13 +79,48 @@ final class ParcelSatelliteHistory
         }
     }
 
+    /**
+     * Saved history for a bounded batch of already-authorized parcels in one cache read.
+     *
+     * @param  iterable<FarmPlot>  $plots
+     * @return array<int, array<string, list<array<string, mixed>>>> keyed by parcel ID
+     */
+    public function forPlots(iterable $plots): array
+    {
+        $empty = array_fill_keys(SatelliteIndex::IDS, []);
+        $keys = [];
+        foreach ($plots as $plot) {
+            $keys[(int) $plot->getKey()] = null;
+        }
+        try {
+            $shared = $this->sharedKeyParts();
+            foreach ($plots as $plot) {
+                $keys[(int) $plot->getKey()] = $this->key($plot, $shared);
+            }
+            $stored = $keys === [] ? [] : Cache::many(array_values($keys));
+        } catch (Throwable) {
+            return array_fill_keys(array_keys($keys), $empty);
+        }
+        $today = CarbonImmutable::now('UTC');
+        $result = [];
+        foreach ($keys as $id => $key) {
+            try {
+                $result[$id] = $this->validateHistory($stored[$key] ?? [], $key, $today);
+            } catch (Throwable) {
+                $result[$id] = $empty;
+            }
+        }
+
+        return $result;
+    }
+
     private function validateHistory(mixed $history, string $key, CarbonImmutable $today): array
     {
         $output = array_fill_keys(SatelliteIndex::IDS, []);
         foreach (SatelliteIndex::IDS as $index) {
             $stored = is_array($history) && is_array($history[$index] ?? null) ? $history[$index] : [];
             $rows = [];
-            foreach (array_slice($stored, -90) as $candidate) {
+            foreach (array_slice($stored, -self::MAX_PICTURES) as $candidate) {
                 $row = $this->validateRow($candidate, $key, $index, $today);
                 if ($row !== null) {
                     $date = $row['date'];
@@ -108,7 +149,7 @@ final class ParcelSatelliteHistory
         $cloud = $row['scene_cloud_limit'] ?? null;
         $series = $row['series_key'] ?? null;
         $checked = $row['checked_at'] ?? null;
-        if (! $parsed || $date < $today->subDays(90)->toDateString() || $date > $today->toDateString()
+        if (! $parsed || $date < $today->subDays(self::KEEP_DAYS)->toDateString() || $date > $today->toDateString()
             || $mean === null || ! is_int($pixels) || $pixels < 1 || $pixels > 300000
             || ! is_int($cloud) || $cloud < 0 || $cloud > 100
             || ($row['grid_metres'] ?? null) !== $definition['resolution_m']
@@ -139,10 +180,21 @@ final class ParcelSatelliteHistory
         return hash('sha256', $key.'|'.$index.'|'.$cloud);
     }
 
-    private function key(FarmPlot $plot): string
+    private function key(FarmPlot $plot, ?array $shared = null): string
     {
         return 'climate:satellite-history:v1:'.hash('sha256', json_encode([
-            ClimateEvidenceContext::plot($plot), config('sentinel.enabled'),
+            ClimateEvidenceContext::plot($plot), ...($shared ?? $this->sharedKeyParts()),
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Processing identity shared by every parcel; a batch computes it once.
+     * Any edit to the hashed files below hides all saved readings, so put unrelated helpers elsewhere.
+     */
+    private function sharedKeyParts(): array
+    {
+        return [
+            config('sentinel.enabled'),
             hash('sha256', config('sentinel.client_id').'|'.config('sentinel.client_secret')),
             hash_file('sha256', __DIR__.'/SentinelImagery.php'),
             hash_file('sha256', __DIR__.'/SentinelParcel.php'),
@@ -151,6 +203,6 @@ final class ParcelSatelliteHistory
                 'resolution_m' => SatelliteIndex::definition($index)['resolution_m'],
                 'input' => SatelliteIndex::input($index), 'calculation' => SatelliteIndex::calculation($index),
             ], SatelliteIndex::IDS),
-        ], JSON_THROW_ON_ERROR));
+        ];
     }
 }

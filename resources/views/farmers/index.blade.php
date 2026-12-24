@@ -112,7 +112,7 @@
     </div>
   @endif
 
-  <section class="module-kpis" aria-label="Farmer registry summary">
+  <section class="module-kpis module-kpis-compact" aria-label="Farmer registry summary">
     <article class="module-kpi">
       <div class="module-kpi-top"><span class="module-kpi-label">{{ $activeFilterCount ? 'Matching profiles' : 'Farmers in scope' }}</span><span class="module-kpi-icon"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8M22 21v-2a4 4 0 0 0-3-3.87"/></svg></span></div>
       <strong>{{ number_format($totalFarmers) }}</strong>
@@ -261,7 +261,7 @@
                   <span class="module-person-copy"><strong>{{ $name ?: 'Unnamed farmer' }}</strong><small>{{ $farmer->gender ?: 'Gender not recorded' }}{{ $farmer->contact_number ? ' · '.$farmer->contact_number : '' }}</small></span>
                 </div>
               </td>
-              <td data-label="AgriLGU ID / registry references"><strong class="module-mono">{{ $farmer->agri_gov_id }}</strong><small class="module-mono">FFRS: {{ $farmer->ffrs ?: '—' }}</small><small class="module-mono">RSBSA: {{ $farmer->rsbsa_no ?: '—' }}</small></td>
+              <td data-label="Registry IDs"><strong class="module-mono">{{ $farmer->agri_gov_id }}</strong><small class="module-mono">FFRS: {{ $farmer->ffrs ?: '—' }}</small><small class="module-mono">RSBSA: {{ $farmer->rsbsa_no ?: '—' }}</small></td>
               <td data-label="Farm location"><strong>{{ $farmer->farm_location ?: 'Location needed' }}</strong><small>{{ $farmer->farm_municipality ?: 'Municipality not recorded' }}</small></td>
               <td data-label="Mapping">
                 @if ($plotCount > 0)
@@ -368,6 +368,19 @@
   .farmer-primary-search label,.farmer-filter-drawer>summary strong{font-size:14px;font-weight:500}
   .farmer-filter-drawer>summary{min-height:44px}
   .farmer-filter-drawer summary:focus-visible{outline:3px solid var(--ui-focus,#236344);outline-offset:3px}
+  /* Phones: one compact card per farmer, with mapping and actions side by side. */
+  @media(max-width:620px){
+    .farmer-directory-table tbody{padding:8px}
+    .farmer-directory-table tbody tr[data-farmer-id]{margin-bottom:8px}
+    .farmer-directory-table tbody tr[data-farmer-id] td{padding:8px 11px}
+    .farmer-directory-table tbody tr[data-farmer-id] td:not(:first-child):before{margin-bottom:2px;font-weight:500;letter-spacing:0}
+    .farmer-directory-table tbody tr[data-farmer-id] td:nth-child(2) .module-mono{display:block;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+    .farmer-directory-table tbody tr[data-farmer-id] td:nth-child(4){border-right:0;border-bottom:0}
+    .farmer-directory-table tbody tr[data-farmer-id] td:last-child{grid-column:auto;display:flex;align-items:center;justify-content:flex-end}
+    .farmer-directory-table tbody tr[data-farmer-id] td:last-child:before{display:none}
+    .farmer-directory-table .module-row-actions{flex-wrap:nowrap}
+    .farmer-directory-table .module-action-menu-list{right:0;left:auto}
+  }
   .farmer-directory-table tr[data-farmer-id]:focus-visible{outline:3px solid var(--ui-focus,#236344);outline-offset:-3px}
   .farmer-map-hint i{display:none}
   .farmer-map-section>summary{font-size:18px}

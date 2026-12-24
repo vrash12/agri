@@ -61,7 +61,7 @@ class ParcelAiBriefingTest extends TestCase
         $this->actingAs(User::findOrFail(1))->get($this->url())->assertOk()
             ->assertSee('Parcel summary · no AI used')->assertSee('No crop is recorded for the 2026 dry season.')
             ->assertSee('No field check is recorded for this season.')
-            ->assertSee('No usable saved satellite pictures for this crop period.')
+            ->assertSee('No usable recent saved satellite pictures are available.')
             ->assertSee('No current municipality weather or rainfall reading. Missing data is not zero rainfall.')
             ->assertSee('No harvest is recorded for this parcel. This does not mean nothing was harvested.')
             ->assertSee('Municipality-level, not measured at this parcel')
@@ -69,6 +69,138 @@ class ParcelAiBriefingTest extends TestCase
             ->assertViewHas('briefing', fn (array $b) => $b['categories']['crop'] === 'not_recorded'
                 && $b['categories']['satellite_trend'] === 'unavailable' && $b['categories']['rainfall'] === 'unavailable'
                 && count($b['unavailable']) === 5);
+        $summary = $this->getJson('/farm-plots/1/agronomy/briefing')->assertOk()
+            ->assertJsonPath('advice.available', false)->assertJsonCount(5, 'unavailable')
+            ->assertJsonPath('items.2.text', 'No usable recent saved satellite pictures are available. No new satellite request is made by this summary.');
+        $this->assertLessThanOrEqual(32768, strlen($summary->getContent()));
+        CropAdviceAgent::assertNeverPrompted();
+        Http::assertNothingSent();
+    }
+
+    public function test_map_briefing_returns_explicit_presentation_evidence_without_provider_or_record_writes(): void
+    {
+        $this->seedEvidence();
+        $before = [];
+        foreach (['farmers', 'farm_plots', 'parcel_crop_seasons', 'parcel_field_assessments', 'harvest_records', 'audit_logs'] as $table) {
+            $before[$table] = DB::table($table)->orderBy('id')->get()->toJson();
+        }
+        $response = $this->actingAs(User::findOrFail(1))->getJson('/farm-plots/1/agronomy/briefing?year=2026&season=dry')
+            ->assertOk()->assertJsonPath('period', ['year' => 2026, 'season' => 'dry'])
+            ->assertJsonPath('advice.available', true)->assertJsonPath('advice.reason', null)
+            ->assertJsonCount(5, 'items')->assertJsonCount(2, 'links')
+            ->assertJsonMissingPath('categories')->assertJsonMissingPath('assessment')
+            ->assertJsonMissingPath('latest')->assertJsonMissingPath('satellite')
+            ->assertJsonPath('next_step.title', 'Wilting was reported')->assertSee('1 planted section: Rice')
+            ->assertSee('Municipality-level, not measured at this parcel');
+        $this->assertEqualsCanonicalizing(['headline', 'context', 'items', 'next_step', 'unavailable', 'limits', 'period', 'checked_at', 'advice', 'links'], array_keys($response->json()));
+        foreach ($response->json('items') as $item) {
+            $this->assertEqualsCanonicalizing(['key', 'title', 'status', 'scope', 'text', 'lines'], array_keys($item));
+        }
+        foreach (self::PRIVATE_STRINGS as $private) {
+            $this->assertStringNotContainsString($private, $response->getContent(), $private);
+        }
+        $this->assertSame(route('farm-plots.agronomy.advice', 1), $response->json('advice.url'));
+        $this->assertSame(route('farm-plots.agronomy.show', ['plot' => 1, 'year' => 2026, 'season' => 'dry']), $response->json('links.0.url'));
+        $this->assertStringContainsString('private', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertLessThanOrEqual(32768, strlen($response->getContent()));
+        foreach ($before as $table => $json) {
+            $this->assertSame($json, DB::table($table)->orderBy('id')->get()->toJson(), $table);
+        }
+        $this->assertSame(0, $this->dailyRequests());
+        CropAdviceAgent::assertNeverPrompted();
+        Http::assertNothingSent();
+    }
+
+    public function test_map_briefing_honors_period_and_missing_evidence_without_enabling_advice_from_client_categories(): void
+    {
+        $this->seedEvidence();
+        $response = $this->actingAs(User::findOrFail(1))->getJson('/farm-plots/1/agronomy/briefing?year=2025&season=wet&crop=rice')
+            ->assertOk()->assertJsonPath('period', ['year' => 2025, 'season' => 'wet'])
+            ->assertJsonPath('advice.available', false)
+            ->assertJsonPath('advice.reason', 'Record this season’s crop, or a current field check, before asking for crop advice.')
+            ->assertSee('No crop is recorded for the 2025 wet season.')
+            ->assertSee('No field check is recorded for this season.')
+            ->assertSee('Missing data is not zero rainfall');
+        $this->assertContains('Crop this season', $response->json('unavailable'));
+        $this->assertStringContainsString('year=2025', $response->json('links.0.url'));
+        CropAdviceAgent::assertNeverPrompted();
+        Http::assertNothingSent();
+    }
+
+    public function test_map_briefing_still_works_when_the_optional_assistant_is_disabled(): void
+    {
+        $this->seedEvidence();
+        config(['assistant.enabled' => false]);
+        $this->actingAs(User::findOrFail(1))->getJson('/farm-plots/1/agronomy/briefing')
+            ->assertOk()->assertJsonPath('advice.available', false)
+            ->assertJsonPath('advice.reason', 'AI crop advice is not available for this account or office.')
+            ->assertJsonPath('items.0.text', 'Rice / Palay is recorded for the 2026 dry season.')->assertSee('No AI was used');
+        CropAdviceAgent::assertNeverPrompted();
+        Http::assertNothingSent();
+    }
+
+    public function test_map_briefing_distinguishes_source_periods_and_does_not_offer_ai_for_another_crop_year(): void
+    {
+        $this->seedEvidence();
+        DB::table('parcel_crop_seasons')->insert(['municipality_id' => 1, 'farm_plot_id' => 1,
+            'crop_year' => 2025, 'season' => 'wet', 'crop' => 'corn']);
+        $response = $this->actingAs(User::findOrFail(1))->getJson('/farm-plots/1/agronomy/briefing?year=2025&season=wet')
+            ->assertOk()->assertJsonPath('advice.available', false)
+            ->assertJsonPath('items.0.text', 'Corn is recorded for the 2025 wet season.');
+        $this->assertStringContainsString('Choose the current crop year', $response->json('advice.reason'));
+        $this->assertStringContainsString('Crop and field checks use the selected year and season.', $response->json('limits'));
+        $this->assertStringContainsString('not the selected crop period', $response->json('limits'));
+        DB::table('parcel_crop_seasons')->insert(['municipality_id' => 1, 'farm_plot_id' => 1,
+            'crop_year' => 2027, 'season' => 'wet', 'crop' => 'corn']);
+        $future = $this->getJson('/farm-plots/1/agronomy/briefing?year=2027&season=wet')
+            ->assertOk()->assertJsonPath('advice.available', false)
+            ->assertJsonPath('period', ['year' => 2027, 'season' => 'wet'])
+            ->assertJsonPath('items.0.text', 'Corn is recorded for the 2027 wet season.');
+        $this->assertSame($response->json('advice.reason'), $future->json('advice.reason'));
+        $this->assertStringContainsString('Other years’ crops', $future->json('advice.reason'));
+        CropAdviceAgent::assertNeverPrompted();
+        Http::assertNothingSent();
+    }
+
+    public function test_map_briefing_rejects_invalid_periods_before_reading_evidence(): void
+    {
+        $this->actingAs(User::findOrFail(1));
+        foreach (['year=1989', 'year=2028', 'year[]=2026', 'season=monsoon'] as $query) {
+            $this->getJson('/farm-plots/1/agronomy/briefing?'.$query)->assertUnprocessable();
+        }
+        CropAdviceAgent::assertNeverPrompted();
+        Http::assertNothingSent();
+    }
+
+    public function test_map_briefing_enforces_office_scope_and_restricted_roles(): void
+    {
+        $this->seedEvidence();
+        foreach ([2, 5, 7, 8, 9] as $id) {
+            $this->actingAs(User::findOrFail($id))->getJson('/farm-plots/1/agronomy/briefing')->assertForbidden();
+        }
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/farm-plots/1/agronomy/briefing')->assertUnauthorized();
+        auth()->guard('farmer')->setUser(new FarmerPortalAccount(['farmer_id' => 1, 'municipality_id' => 1]));
+        auth()->shouldUse('web');
+        $this->getJson('/farm-plots/1/agronomy/briefing')->assertUnauthorized();
+        $this->actingAs(User::findOrFail(3))->getJson('/farm-plots/1/agronomy/briefing')->assertOk();
+        CropAdviceAgent::assertNeverPrompted();
+        Http::assertNothingSent();
+    }
+
+    public function test_map_briefing_has_its_own_throttle_and_does_not_consume_ai_allowance(): void
+    {
+        $route = Route::getRoutes()->getByName('farm-plots.agronomy.briefing');
+        $this->assertSame(['GET', 'HEAD'], $route->methods());
+        $this->assertContains('throttle:30,1,parcel-map-briefing', $route->gatherMiddleware());
+        $this->assertNotContains(SynchronizeAssistantRequests::class, $route->gatherMiddleware());
+        $this->actingAs(User::findOrFail(1));
+        for ($index = 0; $index < 30; $index++) {
+            $this->getJson('/farm-plots/1/agronomy/briefing')->assertOk();
+        }
+        $this->getJson('/farm-plots/1/agronomy/briefing')->assertStatus(429);
+        $this->assertSame(0, $this->dailyRequests());
         CropAdviceAgent::assertNeverPrompted();
         Http::assertNothingSent();
     }
@@ -104,6 +236,46 @@ class ParcelAiBriefingTest extends TestCase
         $this->get($this->url())->assertOk()->assertSee('was for an earlier parcel boundary or owner');
     }
 
+    public function test_harvest_history_accepts_consistent_direct_and_season_links_only(): void
+    {
+        $otherPlot = FarmPlot::create(['farmer_id' => 1, 'name' => 'Another owned parcel', 'color' => '#123456', 'area_ha' => 1.2,
+            'polygon_json' => [['lat' => 15.68, 'lng' => 120.62], ['lat' => 15.68, 'lng' => 120.63], ['lat' => 15.69, 'lng' => 120.63]]]);
+        foreach ([[1, 1, 1], [2, $otherPlot->id, 1], [3, 2, 2]] as [$id, $plot, $municipality]) {
+            DB::table('parcel_crop_seasons')->insert(['id' => $id, 'municipality_id' => $municipality, 'farm_plot_id' => $plot,
+                'crop_year' => 2026, 'season' => 'dry', 'crop' => 'rice']);
+        }
+        $base = ['municipality_id' => 1, 'farmer_id' => 1, 'commodity' => 'rice', 'harvest_year' => 2026,
+            'season' => 'dry', 'quantity_unit' => 'kg', 'quantity' => 999];
+        foreach ([
+            ['farm_plot_id' => 1, 'quantity' => 11],
+            ['parcel_crop_season_id' => 1, 'quantity' => 12],
+            ['farm_plot_id' => 1, 'parcel_crop_season_id' => 1, 'quantity' => 13],
+            ['farm_plot_id' => 1, 'farmer_id' => 3],
+            ['farm_plot_id' => 1, 'municipality_id' => 2],
+            ['farm_plot_id' => 1, 'parcel_crop_season_id' => 2],
+            ['farm_plot_id' => 1, 'parcel_crop_season_id' => 3],
+            ['farm_plot_id' => $otherPlot->id, 'parcel_crop_season_id' => 1],
+            ['parcel_crop_season_id' => 1, 'harvest_year' => 2025],
+            ['parcel_crop_season_id' => 1, 'season' => 'wet'],
+            ['farm_plot_id' => 1, 'parcel_crop_season_id' => 1, 'harvest_year' => 2025],
+            ['farm_plot_id' => 1, 'parcel_crop_season_id' => 1, 'season' => 'wet'],
+            ['parcel_crop_season_id' => 1, 'farmer_id' => 3],
+            ['parcel_crop_season_id' => 1, 'municipality_id' => 2],
+        ] as $links) {
+            DB::table('harvest_records')->insert(array_replace($base, $links));
+        }
+        $response = $this->actingAs(User::findOrFail(1))->getJson('/farm-plots/1/agronomy/briefing')->assertOk()
+            ->assertJsonPath('items.4.status', 'available')->assertJsonCount(3, 'items.4.lines');
+        $this->assertStringStartsWith('3 harvests are recorded', $response->json('items.4.text'));
+        $lines = implode(' ', $response->json('items.4.lines'));
+        foreach ([11, 12, 13] as $amount) {
+            $this->assertStringContainsString(' · '.$amount.' ', $lines);
+        }
+        $this->assertStringNotContainsString('999', $lines);
+        CropAdviceAgent::assertNeverPrompted();
+        Http::assertNothingSent();
+    }
+
     public function test_satellite_and_municipality_rainfall_categories_come_from_existing_engines(): void
     {
         $plot = FarmPlot::with('farmer')->findOrFail(1);
@@ -129,6 +301,7 @@ class ParcelAiBriefingTest extends TestCase
             $this->assertSame('below_reference', $briefing['categories']['rainfall']);
             $this->assertSame('Municipality-level, not measured at this parcel', $briefing['items'][3]['scope']);
             $this->assertStringContainsString('60% below the 5-year reference', implode(' ', $briefing['items'][3]['lines']));
+            $this->assertStringContainsString('(Sep 18, 2026 to Oct 17, 2026)', implode(' ', $briefing['items'][3]['lines']));
         }
         $incomplete = $this->compose($plot, $assessment, app(ClimateAutomaticMonitor::class)->summarize(['chirps' => array_replace($chirps,
             ['metadata' => array_replace($chirps['metadata'], ['baseline_years' => 2])])]), []);
@@ -183,6 +356,98 @@ class ParcelAiBriefingTest extends TestCase
         $this->actingAs(User::findOrFail(1))->postJson($this->adviceUrl(), ['year' => 2026, 'season' => 'dry'])->assertJsonPath('delivery', 'ai');
         $this->actingAs(User::findOrFail(2))->postJson('/farm-plots/2/agronomy/advice', ['year' => 2026, 'season' => 'dry'])->assertJsonPath('delivery', 'cache');
         CropAdviceAgent::assertPromptedTimes(1);
+    }
+
+    public function test_ai_purposes_have_distinct_prompts_grounding_and_cache_identity_without_private_inputs(): void
+    {
+        $this->seedEvidence();
+        CropAdviceAgent::fake(function (string $prompt): StructuredTextResponse {
+            $signals = str_starts_with($prompt, 'Explain in a short numbered list');
+            $output = ['answer' => $signals
+                ? "1. Satellite greenness does not diagnose a crop problem.\n2. Municipality rainfall is not a measurement at the parcel."
+                : "1. Inspect water availability and visible crop condition.\n2. Ask about recent water availability.\n3. Record the observation date and what was checked.",
+                'supported' => true, 'citations' => $signals ? ['satellite-field-check', 'municipality-weather'] : ['agri-irrigation']];
+
+            return new StructuredTextResponse($output, json_encode($output), new TextUsage(140, 40), new Meta('openai', config('assistant.model')));
+        })->preventStrayPrompts();
+        $this->actingAs(User::findOrFail(1));
+        $spoof = ['question' => 'Private visit note', 'categories' => ['crop' => 'Private section name'], 'notes' => 'Private canal note'];
+        $this->postJson($this->adviceUrl(), $spoof + ['purpose' => 'field_visit'])->assertOk()
+            ->assertJsonPath('delivery', 'ai')->assertJsonPath('purpose', 'field_visit');
+        $this->postJson($this->adviceUrl(), ['purpose' => 'field_visit'])->assertOk()
+            ->assertJsonPath('delivery', 'cache')->assertJsonPath('purpose', 'field_visit');
+        $this->postJson($this->adviceUrl(), $spoof + ['purpose' => 'explain_signals'])->assertOk()
+            ->assertJsonPath('delivery', 'ai')->assertJsonPath('purpose', 'explain_signals')
+            ->assertJsonPath('sources.0.id', 'satellite-field-check')->assertJsonPath('sources.1.id', 'municipality-weather');
+        $this->postJson($this->adviceUrl())->assertOk()->assertJsonPath('delivery', 'ai')->assertJsonPath('purpose', 'crop_care');
+        CropAdviceAgent::assertPromptedTimes(3);
+        $this->assertSame(3, $this->dailyRequests());
+        foreach (['Prepare a short numbered field-visit checklist', 'Explain in a short numbered list'] as $start) {
+            CropAdviceAgent::assertPrompted(function (AgentPrompt $prompt) use ($start): bool {
+                if (! str_starts_with($prompt->prompt, $start)) {
+                    return false;
+                }
+                $this->assertCount(8, explode("\n", $prompt->prompt));
+                $this->assertStringContainsString('Observed field condition: Wilting', $prompt->prompt);
+                $this->assertStringContainsString('Satellite greenness trend: Unavailable', $prompt->prompt);
+                $this->assertEmpty($prompt->messages);
+                $this->assertStringContainsString('A checklist is a draft for staff review', $prompt->agent->instructions());
+                if (str_starts_with($start, 'Explain')) {
+                    $this->assertStringContainsString('"id":"satellite-field-check"', $prompt->agent->instructions());
+                    $this->assertStringContainsString('"id":"municipality-weather"', $prompt->agent->instructions());
+                }
+                foreach (self::PRIVATE_STRINGS as $private) {
+                    // The public help corpus legitimately names the Farmers module.
+                    $this->assertStringNotContainsString($private, $private === 'Farmer' ? $prompt->prompt : $prompt->prompt.$prompt->agent->instructions());
+                }
+
+                return true;
+            });
+        }
+        $audits = AuditLog::where('module', 'Office Assistant')->orderBy('id')->get();
+        $this->assertSame(['field_visit', 'field_visit', 'explain_signals', 'crop_care'], $audits->pluck('metadata.purpose')->all());
+        foreach (self::PRIVATE_STRINGS as $private) {
+            $this->assertStringNotContainsString($private, $this->adviceCacheValues().json_encode($audits->pluck('metadata')));
+        }
+        Http::assertNothingSent();
+    }
+
+    public function test_new_ai_tasks_reject_unsupported_purposes_before_evidence_or_provider_access(): void
+    {
+        $this->actingAs(User::findOrFail(1));
+        foreach (['diagnose', '', null, ['field_visit']] as $purpose) {
+            $this->postJson($this->adviceUrl(), ['purpose' => $purpose])->assertUnprocessable()->assertJsonValidationErrors('purpose');
+        }
+        CropAdviceAgent::assertNeverPrompted();
+        $this->assertSame(0, $this->dailyRequests());
+        $this->assertSame(0, AuditLog::where('module', 'Office Assistant')->count());
+    }
+
+    public function test_new_ai_tasks_require_current_year_without_changing_legacy_crop_advice_contract(): void
+    {
+        $this->seedEvidence();
+        $this->actingAs(User::findOrFail(1));
+        foreach ([['purpose' => 'field_visit', 'year' => 2025], ['purpose' => 'explain_signals', 'year' => 2027]] as $input) {
+            $response = $this->postJson($this->adviceUrl(), $input)->assertUnprocessable();
+            $this->assertStringContainsString('Choose the current crop year', $response->json('message'));
+        }
+        CropAdviceAgent::assertNeverPrompted();
+        DB::table('parcel_crop_seasons')->insert(['municipality_id' => 1, 'farm_plot_id' => 1,
+            'crop_year' => 2025, 'season' => 'dry', 'crop' => 'rice']);
+        $this->postJson($this->adviceUrl(), ['year' => 2025])->assertOk()->assertJsonPath('purpose', 'crop_care');
+    }
+
+    public function test_new_ai_purposes_share_the_existing_allowance_and_preserve_purpose_in_fallback(): void
+    {
+        $this->seedEvidence();
+        config(['assistant.daily_requests' => 1]);
+        CropAdviceAgent::fake(fn () => ['answer' => 'Unsupported answer', 'supported' => false, 'citations' => []])->preventStrayPrompts();
+        $this->actingAs(User::findOrFail(1))->postJson($this->adviceUrl(), ['purpose' => 'field_visit'])->assertOk()
+            ->assertJsonPath('delivery', 'guide')->assertJsonPath('purpose', 'field_visit');
+        $this->postJson($this->adviceUrl(), ['purpose' => 'explain_signals'])->assertStatus(429);
+        CropAdviceAgent::assertPromptedTimes(1);
+        $this->assertSame(1, $this->dailyRequests());
+        Http::assertNothingSent();
     }
 
     public function test_budget_exhaustion_disabled_assistant_and_unrecorded_crop_show_safe_unavailable_states(): void
@@ -269,6 +534,13 @@ class ParcelAiBriefingTest extends TestCase
         }
         $this->assertSame(['pest-management', 'crop-nutrition'], $advice->topics(array_replace($valid, ['condition' => 'yellowing'])));
         $this->assertSame(['crop-rotation', 'soil-health'], $advice->topics(array_replace($valid, ['growth_stage' => 'harvested'])));
+        $this->assertSame(['satellite-indices', 'weather'], $advice->topics($valid, 'explain_signals'));
+        try {
+            $advice->question($valid, 'Private prompt');
+            $this->fail('Unexpected AI purpose accepted.');
+        } catch (AssistantUnavailable $exception) {
+            $this->assertSame(422, $exception->status);
+        }
     }
 
     private function compose(FarmPlot $plot, array $assessment, array $climate, array $satellite): array

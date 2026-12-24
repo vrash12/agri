@@ -51,7 +51,7 @@
   @if(session('success'))<div class="module-alert">{{ session('success') }}</div>@endif
   @if(session('error'))<div class="module-alert module-alert-error">{{ session('error') }}</div>@endif
 
-  <section class="module-kpis" aria-label="Harvest summary">
+  <section class="module-kpis module-kpis-compact" aria-label="Harvest summary">
     <article class="module-kpi">
       <div class="module-kpi-top"><span class="module-kpi-label">Harvests recorded</span></div>
       <strong>{{ number_format($summary['records']) }}</strong>
@@ -93,9 +93,9 @@
       @if($hasFilters)<span class="module-panel-tag">Filtered view</span>@endif
     </div>
 
-    <form method="GET" action="{{ route('harvest-records.index') }}">
-      <div class="module-form-grid">
-        <div class="module-field">
+    <form class="module-filter" method="GET" action="{{ route('harvest-records.index') }}" data-filter-collapse>
+      <div class="module-filter-grid">
+        <div class="module-field module-field-search">
           <label for="harvestSearch">Search</label>
           <input class="module-input" id="harvestSearch" type="search" name="q" value="{{ $filters['q'] }}"
             placeholder="AgriLGU ID, farmer name, FFRS, variety, or notes">
@@ -162,10 +162,10 @@
         </div>
       </div>
 
-      <div class="module-actions">
+      <div class="module-filter-actions"><span>{{ $hasFilters ? 'Figures and the export reflect these filters.' : 'Showing every harvest in this view.' }}</span><div class="module-filter-buttons">
         @if($hasFilters)<a class="module-button" href="{{ route('harvest-records.index') }}">Clear</a>@endif
         <button class="module-button module-button-primary" type="submit">Apply filters</button>
-      </div>
+      </div></div>
     </form>
   </section>
 
@@ -262,6 +262,12 @@
             Rice harvested from an assistance release appears here automatically once its
             production section is filled in. Every other commodity is recorded here.
           </p>
+          @if($canManageOperations)
+            <div class="harvest-empty-actions">
+              <a class="module-button" href="{{ route('harvest-records.import.form') }}">Import from Excel</a>
+              <a class="module-button module-button-primary" href="{{ route('harvest-records.create') }}">Record harvest</a>
+            </div>
+          @endif
         @endif
       </div>
     @endif

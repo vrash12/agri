@@ -64,7 +64,10 @@ class BarangayBoundaryReferences
             throw new RuntimeException('The barangay reference file is missing or oversized.');
         }
         $contents = file_get_contents($path);
-        if ($contents === false || ! hash_equals($reference['sha256'], hash('sha256', $contents))) {
+        // Pins cover LF bytes. A checkout made before the eol=lf rule can hold the same JSON
+        // with CRLF endings (as the production copy did), so only line endings are normalised;
+        // any other byte change still fails the check.
+        if ($contents === false || ! hash_equals($reference['sha256'], hash('sha256', str_replace("\r\n", "\n", $contents)))) {
             throw new RuntimeException('The barangay reference checksum does not match.');
         }
 

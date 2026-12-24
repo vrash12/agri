@@ -10,6 +10,7 @@ use App\Modules\Climate\Application\ClimateEvidenceContext;
 use App\Modules\Climate\Application\ClimateRefreshStatus;
 use App\Modules\Climate\Application\ClimateRiskSourceRecorder;
 use App\Modules\Climate\Application\ParcelVegetationSnapshot;
+use App\Modules\Climate\Application\SatelliteIndex;
 use App\Modules\Climate\Application\SentinelImagery;
 use App\Modules\Climate\Infrastructure\ChirpsRainfallService;
 use App\Modules\Climate\Infrastructure\WeatherForecastService;
@@ -327,7 +328,7 @@ final class RefreshClimateSources extends Command
     {
         try {
             $this->satelliteRemaining--;
-            $result = $sentinel->statistics($plot, $from, $to, 40);
+            $result = $sentinel->statistics($plot, $from, $to, SatelliteIndex::AUTOMATIC_SCENE_CLOUD_LIMIT);
             $vegetation->remember($plot, $result);
             $summary = $vegetation->forPlot($plot);
             if ($summary) {

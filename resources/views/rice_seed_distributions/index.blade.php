@@ -37,7 +37,7 @@
       .assistance-register .module-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
       .assistance-register .module-detail-grid div{border-right:0}
     }
-    @media(max-width:560px){.assistance-search-fields,.assistance-search-fields.is-municipal{grid-template-columns:1fr}.assistance-sector-link{flex:1 1 100%}.assistance-register .assistance-record{grid-template-columns:1fr}}
+    @media(max-width:560px){.assistance-search-fields,.assistance-search-fields.is-municipal{grid-template-columns:1fr}.assistance-sector-switch{gap:4px;padding:6px}.assistance-sector-link{flex:1 1 0;padding:6px 8px;font-size:13px;text-align:center;line-height:1.25}}
   </style>
 @endpush
 
@@ -75,10 +75,15 @@
     </div>
     <div class="module-actions">
       <a class="module-button" href="{{ route('assistance-coverage.index') }}">Assistance coverage map</a>
-      {{-- Guarded so the assistance register keeps working if the sheet routes are not registered. --}}
-      @if(Route::has('rice-distribution-batches.index'))<a class="module-button" href="{{ route('rice-distribution-batches.index', collect($workspaceQuery)->only('municipality_id')->all()) }}"><svg viewBox="0 0 24 24"><path d="M7 3h10v18H7zM10 8h4M10 12h4M10 16h4"></path></svg>Rice seed sheets</a>@endif
-      @if($canManageOperations)<a class="module-button" href="{{ route('rice-seed-distributions.import.form') }}"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 21h14"></path></svg>Import NRP workbook</a>@endif
-      <a class="module-button" href="{{ route('rice-seed-distributions.export', request()->query()) }}"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 10l5 5 5-5M5 21h14"></path></svg>Export CSV</a>
+      <details class="module-header-menu">
+        <summary class="module-button">Sheets &amp; files</summary>
+        <div class="module-action-menu-list">
+          {{-- Guarded so the assistance register keeps working if the sheet routes are not registered. --}}
+          @if(Route::has('rice-distribution-batches.index'))<a href="{{ route('rice-distribution-batches.index', collect($workspaceQuery)->only('municipality_id')->all()) }}">Rice seed sheets</a>@endif
+          @if($canManageOperations)<a href="{{ route('rice-seed-distributions.import.form') }}">Import NRP workbook</a>@endif
+          <a href="{{ route('rice-seed-distributions.export', request()->query()) }}">Export CSV</a>
+        </div>
+      </details>
       @if($canManageOperations)<a class="module-button module-button-primary" href="{{ route('rice-seed-distributions.create', ['municipality_id' => $selectedMunicipalityId ?? null, 'assistance_sector' => $selectedSector ?: null]) }}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>Record release</a>@else<span class="module-badge module-badge-green">Read-only oversight</span>@endif
     </div>
   </header>

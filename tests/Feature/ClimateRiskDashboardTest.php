@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Modules\Climate\Application\ClimateRiskDashboard;
 use App\Modules\Climate\Application\ClimateRiskSourceRecorder;
 use App\Modules\Climate\Application\ParcelVegetationSnapshot;
+use App\Modules\Land\Application\BarangayBoundaryReferences;
 use App\Support\ConcurrentWrite;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
@@ -170,6 +171,16 @@ class ClimateRiskDashboardTest extends TestCase
         $result->assertJsonPath('features.0.properties.level', 'critical')->assertJsonPath('features.0.properties.affected_count', 1)
             ->assertJsonPath('barangays.features.2.properties.name', 'Pance')->assertJsonPath('barangays.features.2.properties.level', 'critical')
             ->assertJsonPath('barangays.features.1.properties.level', 'unassessed');
+    }
+
+    public function test_a_barangay_reference_failure_hides_the_overlay_without_failing_the_map(): void
+    {
+        $this->mock(BarangayBoundaryReferences::class, function ($mock) {
+            $mock->shouldReceive('forMunicipality')->andThrow(new \RuntimeException('The barangay reference checksum does not match.'));
+        });
+        $this->actingAs(User::findOrFail(1))->getJson(route('climate-risk.map'))->assertOk()
+            ->assertJsonPath('barangays.available', false)->assertJsonCount(0, 'barangays.features')
+            ->assertJsonPath('features.0.properties.level', 'unassessed')->assertDontSee('checksum');
     }
 
     #[DataProvider('deniedUsers')]

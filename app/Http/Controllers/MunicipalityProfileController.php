@@ -52,29 +52,49 @@ class MunicipalityProfileController extends Controller
             'version' => $this->profiles->version($municipality, $profile->exists ? $profile : null),
             'signatory' => $signatories->forMunicipality($municipality),
             'websiteReady' => PublicLguWebsiteController::ready(),
+            'signatureReady' => MunicipalityProfiles::signatureReady(),
         ]);
     }
 
     public function update(UpdateMunicipalityProfileRequest $request, Municipality $municipality): RedirectResponse
     {
         $this->authorizedProfile($request, $municipality, 'update');
-        $this->profiles->save($municipality, $request->validated(), $request->file('logo'));
+        $result = $this->profiles->save($municipality, $request->validated(), $request->file('logo'), $request->file('signature'));
 
-        return redirect()->route('settings.lgu.edit', $municipality)->with('success', 'LGU settings saved. Farmer IDs now use these office details.');
+        return redirect()->route('settings.lgu.edit', $municipality)->with('success', 'LGU settings saved. Farmer IDs now use these office details.'
+            .($result['signature_removed'] ? ' The stored signature was removed because the signatory changed. Upload the new signatory\'s signature if cards should carry it.' : ''));
     }
 
     public function logo(Request $request, Municipality $municipality): BinaryFileResponse
     {
         $profile = $this->authorizedProfile($request, $municipality);
-        $path = (string) $profile->logo_path;
-        abort_unless(preg_match('~^lgu-logos/'.$municipality->getKey().'/[a-zA-Z0-9]+\.(png|jpe?g|webp)$~', $path), 404);
+
+        return $this->image((string) $profile->logo_path, 'lgu-logos', $municipality, 'lgu-logo');
+    }
+
+    /**
+     * The card signatory's signature, for signed-in office accounts that can open this LGU.
+     * It is never part of the public LGU website.
+     */
+    public function signature(Request $request, Municipality $municipality): BinaryFileResponse
+    {
+        $profile = $this->authorizedProfile($request, $municipality);
+        abort_unless(MunicipalityProfiles::signatureReady(), 404);
+
+        return $this->image((string) $profile->signatory_signature_path, 'lgu-signatures', $municipality, 'signature');
+    }
+
+    /** Serves only generated names inside this municipality's own folder, as an inert image. */
+    private function image(string $path, string $folder, Municipality $municipality, string $name): BinaryFileResponse
+    {
+        abort_unless(preg_match('~^'.$folder.'/'.$municipality->getKey().'/[a-zA-Z0-9]+\.(png|jpe?g|webp)$~', $path), 404);
         $disk = Storage::disk('local');
         abort_unless($disk->exists($path), 404);
         $mime = $disk->mimeType($path);
         abort_unless(in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true), 404);
 
         return response()->file($disk->path($path), [
-            'Content-Type' => $mime, 'Content-Disposition' => 'inline; filename="lgu-logo.'.pathinfo($path, PATHINFO_EXTENSION).'"',
+            'Content-Type' => $mime, 'Content-Disposition' => 'inline; filename="'.$name.'.'.pathinfo($path, PATHINFO_EXTENSION).'"',
             'Content-Security-Policy' => "default-src 'none'; sandbox", 'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

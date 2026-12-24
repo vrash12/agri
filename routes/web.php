@@ -13,29 +13,40 @@ use App\Http\Controllers\ClimateRiskController;
 use App\Http\Controllers\DashboardComparisonExportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EvaluatorPasswordController;
+use App\Http\Controllers\EvidenceMethodsController;
 use App\Http\Controllers\FarmerController;
+use App\Http\Controllers\FarmerMessagesController;
 use App\Http\Controllers\FarmerPortalAccountController;
 use App\Http\Controllers\FarmerPortalAuthController;
 use App\Http\Controllers\FarmerPortalController;
+use App\Http\Controllers\FarmerPortalMessagesController;
 use App\Http\Controllers\FarmerRegistrySourceController;
 use App\Http\Controllers\FarmersCooperativeController;
 use App\Http\Controllers\FarmPlotController;
 use App\Http\Controllers\GeneratedReportController;
 use App\Http\Controllers\HarvestRecordController;
+use App\Http\Controllers\LguAnnouncementController;
 use App\Http\Controllers\LguLoginController;
 use App\Http\Controllers\MapUsageController;
 use App\Http\Controllers\MunicipalityBoundaryController;
 use App\Http\Controllers\MunicipalityProfileController;
 use App\Http\Controllers\MunicipalityWebsiteController;
 use App\Http\Controllers\ParcelAgronomyController;
+use App\Http\Controllers\ParcelComparisonController;
 use App\Http\Controllers\ParcelCropSeasonController;
 use App\Http\Controllers\ParcelMapQuestionController;
 use App\Http\Controllers\ParcelSatelliteController;
+use App\Http\Controllers\ParcelSpatialAnalysisController;
 use App\Http\Controllers\PublicLguWebsiteController;
 use App\Http\Controllers\RiceDistributionBatchController;
 use App\Http\Controllers\RiceSeedDistributionController;
+use App\Http\Controllers\SoilReferenceLayerController;
+use App\Http\Controllers\WaterSourceController;
 use App\Http\Controllers\WeatherAdvisoryController;
+use App\Http\Middleware\EnsureFarmerMessagingInstalled;
 use App\Http\Middleware\EnsureFarmerPortalSession;
+use App\Http\Middleware\EnsureSoilReferencesInstalled;
+use App\Http\Middleware\EnsureWaterSourcesInstalled;
 use App\Http\Middleware\SynchronizeAssistantRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -137,6 +148,14 @@ Route::prefix('farmer-portal')->name('farmer-portal.')->group(function () {
         Route::get('/assistance', [FarmerPortalController::class, 'assistance'])->name('assistance');
         Route::get('/harvests', [FarmerPortalController::class, 'harvests'])->name('harvests');
         Route::post('/heartbeat', fn () => response()->noContent())->middleware('throttle:12,1')->name('heartbeat');
+        // Messages with the farmer's own LGU office and its announcements.
+        Route::middleware(EnsureFarmerMessagingInstalled::class)->group(function () {
+            Route::get('/messages', [FarmerPortalMessagesController::class, 'messages'])->name('messages');
+            Route::post('/messages', [FarmerPortalMessagesController::class, 'send'])->middleware('throttle:farmer-message-send')->name('messages.send');
+            Route::get('/messages/updates', [FarmerPortalMessagesController::class, 'updates'])->middleware('throttle:farmer-message-poll')->name('messages.updates');
+            Route::post('/messages/read', [FarmerPortalMessagesController::class, 'read'])->middleware('throttle:farmer-message-poll')->name('messages.read');
+            Route::get('/announcements', [FarmerPortalMessagesController::class, 'announcements'])->name('announcements');
+        });
     });
 });
 
@@ -188,6 +207,7 @@ Route::middleware([
     Route::get('/settings/lgu/{municipality}', [MunicipalityProfileController::class, 'edit'])->name('settings.lgu.edit');
     Route::put('/settings/lgu/{municipality}', [MunicipalityProfileController::class, 'update'])->name('settings.lgu.update');
     Route::get('/settings/lgu/{municipality}/logo', [MunicipalityProfileController::class, 'logo'])->name('settings.lgu.logo');
+    Route::get('/settings/lgu/{municipality}/signature', [MunicipalityProfileController::class, 'signature'])->name('settings.lgu.signature');
     Route::get('/settings/lgu/{municipality}/website', [MunicipalityWebsiteController::class, 'edit'])->name('settings.lgu.website.edit');
     Route::put('/settings/lgu/{municipality}/website', [MunicipalityWebsiteController::class, 'update'])->name('settings.lgu.website.update');
     Route::get('/settings/lgu/{municipality}/website/preview', [MunicipalityWebsiteController::class, 'preview'])->name('settings.lgu.website.preview');
@@ -226,6 +246,18 @@ Route::middleware([
     Route::post('/municipality-boundaries/{boundary}/archive', [MunicipalityBoundaryController::class, 'archive'])
         ->name('municipality-boundaries.archive');
 
+    // Soil and land-suitability reference maps (BSWM-ready); 404 until the additive migration runs.
+    Route::middleware(EnsureSoilReferencesInstalled::class)->group(function () {
+        Route::get('/soil-reference-layers', [SoilReferenceLayerController::class, 'index'])->name('soil-reference-layers.index');
+        Route::get('/soil-reference-layers/create', [SoilReferenceLayerController::class, 'create'])->name('soil-reference-layers.create');
+        Route::post('/soil-reference-layers', [SoilReferenceLayerController::class, 'store'])->middleware('throttle:6,1')->name('soil-reference-layers.store');
+        Route::get('/soil-reference-layers/{soilLayer}', [SoilReferenceLayerController::class, 'show'])->whereNumber('soilLayer')->name('soil-reference-layers.show');
+        Route::put('/soil-reference-layers/{soilLayer}/mapping', [SoilReferenceLayerController::class, 'updateMapping'])->whereNumber('soilLayer')->name('soil-reference-layers.mapping');
+        Route::post('/soil-reference-layers/{soilLayer}/activate', [SoilReferenceLayerController::class, 'activate'])->whereNumber('soilLayer')->name('soil-reference-layers.activate');
+        Route::post('/soil-reference-layers/{soilLayer}/deactivate', [SoilReferenceLayerController::class, 'deactivate'])->whereNumber('soilLayer')->name('soil-reference-layers.deactivate');
+        Route::delete('/soil-reference-layers/{soilLayer}', [SoilReferenceLayerController::class, 'destroy'])->whereNumber('soilLayer')->name('soil-reference-layers.destroy');
+    });
+
     Route::get('/weather-advisories', [WeatherAdvisoryController::class, 'index'])
         ->name('weather.index');
 
@@ -238,6 +270,9 @@ Route::middleware([
     Route::get('/climate-risk/{assessment}/edit', [ClimateRiskController::class, 'edit'])->whereNumber('assessment')->name('climate-risk.edit');
     Route::put('/climate-risk/{assessment}', [ClimateRiskController::class, 'update'])->whereNumber('assessment')->name('climate-risk.update');
     Route::delete('/climate-risk/{assessment}', [ClimateRiskController::class, 'destroy'])->whereNumber('assessment')->name('climate-risk.destroy');
+    // Read-only review page for experts: live rules and thresholds plus scoped warning counts.
+    Route::get('/methods-and-thresholds', [EvidenceMethodsController::class, 'show'])
+        ->middleware('throttle:30,1')->name('evidence-methods.show');
 
     Route::post('/weather-advisories/refresh', [WeatherAdvisoryController::class, 'refresh'])
         ->middleware('throttle:6,1')
@@ -340,12 +375,20 @@ Route::middleware([
         ->middleware('throttle:map-layer-batches')->name('farm-plots.map-matches');
     Route::get('/farm-plots/visit-priority', [ParcelMapQuestionController::class, 'priority'])
         ->middleware('throttle:map-layer-batches')->name('farm-plots.visit-priority');
+    Route::get('/farm-plots/overlaps', [ParcelSpatialAnalysisController::class, 'overlaps'])
+        ->middleware('throttle:map-layer-batches')->name('farm-plots.overlaps');
+    Route::get('/farm-plots/season-diff', [ParcelSpatialAnalysisController::class, 'seasonDiff'])
+        ->middleware('throttle:map-layer-batches')->name('farm-plots.season-diff');
     Route::get('/farm-plots/crop-layer', [ParcelCropSeasonController::class, 'layer'])
         ->name('farm-plots.crop-layer');
     Route::get('/farm-plots/planted-area-layer', [ParcelCropSeasonController::class, 'plantedLayer'])
         ->middleware('throttle:planted-crop-layer')->name('farm-plots.planted-area-layer');
     Route::get('/farm-plots/{plot}/agronomy', [ParcelAgronomyController::class, 'show'])
         ->whereNumber('plot')->name('farm-plots.agronomy.show');
+    Route::get('/farm-plots/{plot}/agronomy/briefing', [ParcelAgronomyController::class, 'briefing'])
+        ->whereNumber('plot')->middleware('throttle:30,1,parcel-map-briefing')->name('farm-plots.agronomy.briefing');
+    Route::get('/farm-plots/{plot}/agronomy/comparison', [ParcelComparisonController::class, 'show'])
+        ->whereNumber('plot')->middleware('throttle:30,1,parcel-map-comparison')->name('farm-plots.agronomy.comparison');
     Route::post('/farm-plots/{plot}/agronomy', [ParcelAgronomyController::class, 'store'])
         ->whereNumber('plot')->name('farm-plots.agronomy.store');
     // Read-only, explicit provider request: Assistant-only coordination instead of
@@ -554,6 +597,24 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
+    | FARMER MESSAGES AND LGU ANNOUNCEMENTS (Municipal Staff and Head of the farmer's LGU)
+    |--------------------------------------------------------------------------
+    */
+    Route::middleware(EnsureFarmerMessagingInstalled::class)->group(function () {
+        Route::get('/farmer-messages', [FarmerMessagesController::class, 'index'])->name('farmer-messages.index');
+        Route::get('/farmer-messages/unread', [FarmerMessagesController::class, 'unread'])->middleware('throttle:30,1,farmer-message-alerts')->name('farmer-messages.unread');
+        Route::get('/farmer-messages/{conversation}', [FarmerMessagesController::class, 'show'])->whereNumber('conversation')->name('farmer-messages.show');
+        Route::get('/farmer-messages/{conversation}/updates', [FarmerMessagesController::class, 'updates'])->whereNumber('conversation')->middleware('throttle:40,1,farmer-message-updates')->name('farmer-messages.updates');
+        Route::post('/farmer-messages/{conversation}', [FarmerMessagesController::class, 'reply'])->whereNumber('conversation')->middleware('throttle:30,1,farmer-message-replies')->name('farmer-messages.reply');
+        Route::post('/farmer-messages/{conversation}/read', [FarmerMessagesController::class, 'read'])->whereNumber('conversation')->middleware('throttle:60,1,farmer-message-reads')->name('farmer-messages.read');
+        Route::post('/farmers/{farmer}/messages', [FarmerMessagesController::class, 'start'])->whereNumber('farmer')->name('farmer-messages.start');
+        Route::get('/lgu-announcements', [LguAnnouncementController::class, 'index'])->name('lgu-announcements.index');
+        Route::post('/lgu-announcements', [LguAnnouncementController::class, 'store'])->middleware('throttle:10,1,lgu-announcements')->name('lgu-announcements.store');
+        Route::delete('/lgu-announcements/{announcement}', [LguAnnouncementController::class, 'destroy'])->whereNumber('announcement')->name('lgu-announcements.destroy');
+    });
+
+    /*
+    |--------------------------------------------------------------------------
     | AGRICULTURAL MACHINERY INVENTORY
     |--------------------------------------------------------------------------
     */
@@ -573,6 +634,23 @@ Route::middleware([
     )->except(['show'])->parameters([
         'machinery-inventory' => 'machinery',
     ]);
+
+    /*
+    |--------------------------------------------------------------------------
+    | WATER SOURCES AND IRRIGATION (December 10, 2026)
+    |--------------------------------------------------------------------------
+    |
+    | Same edit rights as the machinery inventory. Every route answers 404
+    | until the additive water_sources migration has been applied.
+    |
+    */
+    Route::middleware(EnsureWaterSourcesInstalled::class)->group(function () {
+        Route::get('/water-sources/map', [WaterSourceController::class, 'map'])
+            ->middleware('throttle:map-layer-batches')->name('water-sources.map');
+        Route::get('/water-sources/export', [WaterSourceController::class, 'export'])
+            ->name('water-sources.export');
+        Route::resource('water-sources', WaterSourceController::class)->except(['show']);
+    });
 
     /*
     |--------------------------------------------------------------------------

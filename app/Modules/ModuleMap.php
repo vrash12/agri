@@ -13,6 +13,7 @@ final class ModuleMap
         'Farmers' => [Land\Application\BarangayBoundaryReferences::class],
         'Land' => [Agriculture\Application\SeedReleaseQuantity::class],
         'LocalGovernment' => [],
+        'Messaging' => [Farmers\Application\FarmerIdentifier::class],
         'Reporting' => [
             Assistant\Contracts\OfficeRecordReader::class,
             Farmers\Application\AssistantDataQuality::class,

@@ -4,7 +4,7 @@ The runtime help path retrieves reviewed passages from `knowledge/*.md` through
 the explicit `AssistantKnowledge` manifest. This index is not provider context.
 The previous whole-guide prompt was replaced by local RAG on October 11, 2026.
 
-The explicit manifest contains 44 reviewed passages for 41 supported help topics, with a 48-entry ceiling. The October 24 local follow-up adds Outside LGU/Delisted references and LGU profile/website guidance. Generated help must cite the primary retrieved passage, including when a cached answer is reused.
+The explicit manifest contains 46 reviewed passages for 43 supported help topics, with a 48-entry ceiling. The December 7 local follow-up adds `period-reports` (Reports archive and dashboard municipality comparison) and `map-assistant` (Ask the map, field-visit priority and the parcel summary). The October 24 local follow-up adds Outside LGU/Delisted references and LGU profile/website guidance. Generated help must cite the primary retrieved passage, including when a cached answer is reused.
 Ten agriculture topics add farming basics, soil, rotation, nutrients, seeds,
 planting preparation, irrigation, pest management, livestock and aquaculture.
 See [agriculture sources and limits](../../docs/ASSISTANT_AGRICULTURE.md).

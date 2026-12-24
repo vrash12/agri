@@ -2,9 +2,14 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsureFarmerMessagingInstalled;
+use App\Http\Middleware\EnsureWaterSourcesInstalled;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
@@ -28,6 +33,11 @@ class RouteServiceProvider extends ServiceProvider
     {
         $this->configureRateLimiting();
 
+        // Answer 404 before a route model queries a table whose migration has not run yet.
+        foreach ([EnsureFarmerMessagingInstalled::class, EnsureWaterSourcesInstalled::class] as $guard) {
+            $this->app->make(Kernel::class)->addToMiddlewarePriorityBefore(SubstituteBindings::class, $guard);
+        }
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')
@@ -46,8 +56,28 @@ class RouteServiceProvider extends ServiceProvider
     protected function configureRateLimiting()
     {
         RateLimiter::for('api', function (Request $request) {
+            // Mobile farmers often share one carrier or office IP, so each session has its own allowance.
+            if ($request->is('api/farmer-mobile', 'api/farmer-mobile/*')) {
+                $token = $request->bearerToken();
+
+                return array_values(array_filter([
+                    Limit::perMinute(600)->by('farmer-mobile-ip:'.$request->ip()),
+                    $token ? Limit::perMinute(60)->by('farmer-mobile:'.substr(hash('sha256', $token), 0, 24)) : null,
+                ]));
+            }
+
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Farmer messaging: counted per farmer session (portal) or mobile token, not per shared IP.
+        $farmerKey = function (Request $request): string {
+            $portal = Auth::guard('farmer')->id();
+            $token = $request->bearerToken();
+
+            return $portal !== null ? 'portal:'.$portal : ($token ? 'mobile:'.substr(hash('sha256', $token), 0, 24) : 'ip:'.$request->ip());
+        };
+        RateLimiter::for('farmer-message-send', fn (Request $request) => Limit::perMinute(10)->by('send:'.$farmerKey($request)));
+        RateLimiter::for('farmer-message-poll', fn (Request $request) => Limit::perMinute(40)->by('poll:'.$farmerKey($request)));
 
         RateLimiter::for('planted-crop-layer', function (Request $request) {
             return Limit::perMinute(30)

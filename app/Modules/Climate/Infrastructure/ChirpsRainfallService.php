@@ -18,6 +18,16 @@ use Throwable;
  */
 final class ChirpsRainfallService
 {
+    /** Half the side of the square averaged around the reference point, in degrees. */
+    public const AREA_HALF_WIDTH_DEGREES = 0.025;
+
+    /** Days allowed for CHIRPS publication before a completed pentad is requested. */
+    public const PUBLICATION_LAG_DAYS = 2;
+
+    public const PROVIDER_URL = 'https://chc.ucsb.edu/data/chirps';
+
+    public const API_URL = 'https://climateserv2.servirglobal.net/develop-api';
+
     /** @return array<string, mixed> */
     public function forMunicipality(Municipality $municipality, array $coordinates, bool $forceRefresh = false): array
     {
@@ -69,7 +79,7 @@ final class ChirpsRainfallService
     {
         // Use a completed pentad with publication time allowed, then locate
         // an actually complete daily window. Availability is never assumed.
-        $publishedBy = CarbonImmutable::now('UTC')->subDays(2)->startOfDay();
+        $publishedBy = CarbonImmutable::now('UTC')->subDays(self::PUBLICATION_LAG_DAYS)->startOfDay();
         $day = $publishedBy->day;
         $end = $day >= $publishedBy->daysInMonth ? $publishedBy->endOfMonth()->startOfDay()
             : ($day >= 5 ? $publishedBy->day((int) floor(min($day, 25) / 5) * 5) : $publishedBy->subMonthNoOverflow()->endOfMonth()->startOfDay());
@@ -105,8 +115,8 @@ final class ChirpsRainfallService
             'status_message' => $baselineValue === null ? 'Rainfall is available. The comparison is waiting for complete historical readings.' : null,
             'municipality' => ['id' => (int) $municipality->getKey(), 'name' => (string) $municipality->name],
             'provider' => 'CHIRPS via ClimateSERV',
-            'provider_url' => 'https://chc.ucsb.edu/data/chirps',
-            'source_url' => 'https://climateserv2.servirglobal.net/develop-api',
+            'provider_url' => self::PROVIDER_URL,
+            'source_url' => self::API_URL,
             'observed_on' => $observed,
             'period_start' => $start->toDateString(),
             'period_end' => $end->toDateString(),
@@ -276,7 +286,7 @@ final class ChirpsRainfallService
     {
         $lat = (float) $coordinates['latitude'];
         $lng = (float) $coordinates['longitude'];
-        $delta = 0.025;
+        $delta = self::AREA_HALF_WIDTH_DEGREES;
 
         return ['type' => 'Polygon', 'coordinates' => [[
             [$lng - $delta, $lat - $delta], [$lng + $delta, $lat - $delta],
@@ -307,8 +317,8 @@ final class ChirpsRainfallService
         return [
             'available' => false, 'is_stale' => false, 'status_message' => $message,
             'municipality' => ['id' => (int) $municipality->getKey(), 'name' => (string) $municipality->name],
-            'provider' => 'CHIRPS via ClimateSERV', 'provider_url' => 'https://chc.ucsb.edu/data/chirps',
-            'source_url' => 'https://climateserv2.servirglobal.net/develop-api', 'observed_on' => null,
+            'provider' => 'CHIRPS via ClimateSERV', 'provider_url' => self::PROVIDER_URL,
+            'source_url' => self::API_URL, 'observed_on' => null,
             'period_start' => null, 'period_end' => null, 'rainfall_mm' => null,
             'baseline_mm' => null, 'anomaly_percent' => null, 'baseline_years' => 0,
             'baseline_years_requested' => $this->baselineYears(), 'coverage_complete' => false,

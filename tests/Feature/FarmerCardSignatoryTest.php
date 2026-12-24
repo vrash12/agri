@@ -213,6 +213,42 @@ class FarmerCardSignatoryTest extends TestCase
         $this->assertStringContainsString('not a substitute for a Philippine national government ID', $back);
     }
 
+    public function test_card_page_shows_both_sides_first_and_keeps_every_action(): void
+    {
+        $farmer = $this->farmer(self::RAMOS);
+        $html = $this->as($this->staff(self::RAMOS))->get(route('farmers.id-card', $farmer))->assertOk()->getContent();
+
+        // The full view opens on request (button or ?side=), never over the page by itself.
+        $this->assertStringContainsString('if (requestedSide) requestAnimationFrame', $html);
+        foreach (['openFarmerDigitalId', 'printFarmerCard', 'downloadFarmerCardFront', 'downloadFarmerCardBack'] as $id) {
+            $this->assertSame(1, substr_count($html, 'id="'.$id.'"'), $id);
+        }
+        $this->assertStringContainsString(route('farmers.records', $farmer), $html);
+
+        // Adjacent QR modules must not be separated by anti-aliased hairlines.
+        $this->assertSame(1, preg_match('/<img src="data:image\/svg\+xml;base64,([^"]+)" alt="QR code/', $html, $match));
+        $this->assertStringContainsString('<svg shape-rendering="crispEdges" ', (string) base64_decode($match[1], true));
+    }
+
+    public function test_card_never_invents_a_registration_date_and_marks_missing_values(): void
+    {
+        $farmer = $this->farmer(self::RAMOS);
+        DB::table('farmers')->where('id', $farmer->id)->update(['created_at' => null, 'contact_number' => null]);
+        $html = $this->as($this->staff(self::RAMOS))->get(route('farmers.id-card', $farmer))->assertOk()->getContent();
+        $front = explode('</article>', explode('id="farmerIdCardFront"', $html, 2)[1], 2)[0];
+        $back = explode('</article>', explode('id="farmerIdCardBack"', $html, 2)[1], 2)[0];
+
+        $this->assertStringContainsString('<small>Date registered</small><strong>Not recorded</strong>', $front);
+        $this->assertStringContainsString('issued: "Not recorded"', $html);
+        $this->assertStringNotContainsString(now()->format('M d, Y'), $front);
+        $this->assertStringContainsString('<small>Photo not recorded</small>', $front);
+        $this->assertMatchesRegularExpression('/Contact number<\/span><strong class="is-missing"[^>]*>Not recorded</', $back);
+        // The registry ID is repeated on the back; the notice stays.
+        $this->assertStringContainsString('farmer-card-back-serial', $back);
+        $this->assertStringContainsString($farmer->agri_gov_id, $back);
+        $this->assertStringContainsString('not a substitute for a Philippine national government ID', $back);
+    }
+
     private function as(User $user): self
     {
         return $this->actingAs($user)->withSession([EnforceIdleSession::LAST_ACTIVITY_KEY => now()->timestamp]);

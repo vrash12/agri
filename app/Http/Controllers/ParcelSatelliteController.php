@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\SatelliteUnavailable;
 use App\Models\FarmPlot;
+use App\Modules\Climate\Application\ParcelSatelliteHistory;
 use App\Modules\Climate\Application\ParcelVegetationSnapshot;
 use App\Modules\Climate\Application\SatelliteIndex;
 use App\Modules\Climate\Application\SentinelImagery;
@@ -17,7 +18,12 @@ use InvalidArgumentException;
 
 class ParcelSatelliteController extends Controller
 {
-    public function __construct(private SentinelImagery $imagery, private SentinelParcel $parcels, private ParcelVegetationSnapshot $vegetation) {}
+    public function __construct(
+        private SentinelImagery $imagery,
+        private SentinelParcel $parcels,
+        private ParcelVegetationSnapshot $vegetation,
+        private ParcelSatelliteHistory $history,
+    ) {}
 
     public function show(Request $request, FarmPlot $plot)
     {
@@ -33,11 +39,23 @@ class ParcelSatelliteController extends Controller
         $view = $request->boolean('modal') ? 'farm_plots.satellite_modal' : 'farm_plots.satellite';
         $today = CarbonImmutable::now('UTC')->startOfDay();
         $latestCompleteDay = $today->subDay();
+        $savedHistory = [];
+        $savedCloudLimits = [];
+        foreach ($this->history->forPlot($plot) as $indexId => $entries) {
+            $savedCloudLimits[$indexId] = end($entries)['scene_cloud_limit'] ?? null;
+            $savedHistory[$indexId] = array_map(static fn (array $row): array => [
+                'date' => $row['date'],
+                'mean' => $row['mean'],
+                'valid_pixels' => $row['valid_pixels'],
+                'is_stale' => (bool) ($row['is_stale'] ?? false),
+            ], $entries);
+        }
 
         return response()->view($view, [
             'plot' => $plot, 'parcel' => $parcel, 'geometryError' => $geometryError,
             'configured' => $this->imagery->configured(),
             'indexes' => SatelliteIndex::definitions(),
+            'savedHistory' => $savedHistory, 'savedCloudLimits' => $savedCloudLimits,
             'from' => $latestCompleteDay->subDays(29)->toDateString(),
             'to' => $latestCompleteDay->toDateString(), 'today' => $today->toDateString(),
         ])->header('Cache-Control', 'private, no-store');

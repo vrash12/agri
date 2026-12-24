@@ -22,6 +22,12 @@
       .workspace-select-row .module-button{flex:0 0 auto;min-width:96px;justify-content:center;text-align:center}
       .workspace-summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:14px;border-top:1px solid var(--ui-border);font-size:13px}.workspace-summary strong{color:var(--ui-text)}.workspace-summary span{color:var(--ui-text-muted);text-align:right}
       .workspace-view-switch{display:flex;flex-wrap:wrap;gap:8px;width:100%}.workspace-view-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border:1px solid var(--ui-border);border-radius:var(--ui-radius-control);color:var(--ui-primary);text-decoration:none}.workspace-view-link.is-active{background:var(--ui-accent-soft);border-color:var(--ui-primary)}
+      /* One assigned municipality: nothing to choose, so the heading stays for screen readers only. */
+      .farmer-workspace-control.is-fixed{flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:12px 20px;padding:10px 12px}
+      .farmer-workspace-control.is-fixed .workspace-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+      .farmer-workspace-control.is-fixed .workspace-summary{flex-direction:column;align-items:flex-end;gap:2px;padding:0;border:0}
+      .farmer-workspace-control.is-fixed .workspace-view-switch{width:auto}
+      @media(max-width:720px){.farmer-workspace-control.is-fixed{flex-direction:column-reverse;align-items:stretch;gap:8px}.farmer-workspace-control.is-fixed .workspace-summary{display:none}.farmer-workspace-control.is-fixed .workspace-view-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.farmer-workspace-control.is-fixed .workspace-view-link{justify-content:center}}
       .workspace-select:focus-visible,.workspace-view-link:focus-visible{outline:3px solid var(--ui-focus);outline-offset:3px}
       @media(max-width:720px){.workspace-filters{grid-template-columns:1fr}.workspace-heading,.workspace-summary{align-items:flex-start;flex-direction:column}.workspace-summary span{text-align:left}.workspace-select-row{flex-wrap:wrap}.workspace-select-row button{width:100%}}
     </style>
@@ -31,7 +37,7 @@
   @endpush
 @endonce
 
-<section class="farmer-workspace-control" aria-labelledby="workspaceHeading" data-farmer-workspace-control>
+<section @class(['farmer-workspace-control', 'is-fixed' => ! $workspaceCanChoose]) aria-labelledby="workspaceHeading" data-farmer-workspace-control>
   <div class="workspace-heading">
     <div>
       <h2 id="workspaceHeading">{{ $workspaceCanChoose ? 'Choose a municipality' : 'Your municipality' }}</h2>

@@ -9,6 +9,8 @@ use App\Models\ParcelFieldAssessment;
 use App\Models\User;
 use App\Modules\Land\Application\ParcelCropSeasons;
 use App\Support\MunicipalityAccess;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
@@ -163,7 +165,7 @@ final class ParcelBriefing
     private function satelliteItem(array $series): array
     {
         $item = ['key' => 'satellite', 'title' => 'Satellite trend', 'status' => 'unavailable', 'scope' => 'Saved parcel satellite checks', 'lines' => [],
-            'text' => 'No usable saved satellite pictures for this crop period. No new satellite request is made by this summary.'];
+            'text' => 'No usable recent saved satellite pictures are available. No new satellite request is made by this summary.'];
         $byIndex = array_column($series, null, 'index');
         $trend = 'unavailable';
         foreach (['ndvi', 'evi', 'savi'] as $index) {
@@ -232,7 +234,7 @@ final class ParcelBriefing
                 $below = $percent <= -(float) config('climate.monitoring.rainfall_deficit_percent', 30);
                 $line .= ', '.number_format(abs($percent), 0).'% '.($percent < 0 ? 'below' : 'above').' the '.$years.'-year reference';
             }
-            $item['lines'][] = $line.'.';
+            $item['lines'][] = $line.' ('.$this->date($row['period_start'] ?? null).' to '.$this->date($row['period_end'] ?? null).').';
         } else {
             $item['lines'][] = '30-day rainfall estimate: unavailable ('.($chirps['label'] ?? 'not synced yet').').';
         }
@@ -259,8 +261,28 @@ final class ParcelBriefing
 
                 return $item;
             }
-            $query = $this->access->scope(HarvestRecord::query(), $user)->where('farm_plot_id', $plot->id)
+            $query = $this->access->scope(HarvestRecord::query(), $user)
                 ->where('farmer_id', $plot->farmer_id)->where('municipality_id', (int) $plot->farmer->municipality_id);
+            if (Schema::hasColumn('harvest_records', 'parcel_crop_season_id') && Schema::hasTable('parcel_crop_seasons')) {
+                $validSeason = function (QueryBuilder $season) use ($plot): void {
+                    $season->selectRaw('1')->from('parcel_crop_seasons as linked_season')
+                        ->whereColumn('linked_season.id', 'harvest_records.parcel_crop_season_id')
+                        ->where('linked_season.farm_plot_id', $plot->id)
+                        ->where('linked_season.municipality_id', (int) $plot->farmer->municipality_id)
+                        ->whereColumn('linked_season.crop_year', 'harvest_records.harvest_year')
+                        ->whereColumn('linked_season.season', 'harvest_records.season');
+                };
+                // Legacy plot-only links and valid season-only links both count.
+                // When both pointers exist they must describe the same parcel and period.
+                $query->where(fn (Builder $link) => $link->where('farm_plot_id', $plot->id)
+                    ->orWhere(fn (Builder $link) => $link->whereNull('farm_plot_id')->whereExists($validSeason)))
+                    ->where(fn (Builder $link) => $link->whereNull('parcel_crop_season_id')->orWhereExists($validSeason));
+            } else {
+                $query->where('farm_plot_id', $plot->id);
+                if (Schema::hasColumn('harvest_records', 'parcel_crop_season_id')) {
+                    $query->whereNull('parcel_crop_season_id');
+                }
+            }
             $total = (clone $query)->count();
             $rows = $query->orderByDesc('harvest_year')->orderByDesc('date_harvested')->orderByDesc('id')->limit(self::HARVEST_LIMIT)
                 ->get(['id', 'commodity', 'season', 'harvest_year', 'date_harvested', 'quantity', 'quantity_unit', 'area_harvested_ha']);

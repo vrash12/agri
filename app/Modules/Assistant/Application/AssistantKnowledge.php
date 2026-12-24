@@ -71,6 +71,8 @@ final class AssistantKnowledge
         'lgu-settings' => ['title' => 'LGU office profiles, ID issuers and websites', 'topics' => ['lgu-settings'], 'primary' => ['lgu-settings'], 'audience' => 'office'],
         'assistance-management' => ['title' => 'Agriculture and fisheries releases and rice sheets', 'topics' => ['assistance-management'], 'primary' => ['assistance-management'], 'audience' => 'office'],
         'assistance-coverage' => ['title' => 'Recorded assistance coverage by municipality', 'topics' => ['assistance-coverage'], 'primary' => ['assistance-coverage'], 'audience' => 'office'],
+        'period-reports' => ['title' => 'Period reports and municipality comparison', 'topics' => ['period-reports'], 'primary' => ['period-reports'], 'audience' => 'office'],
+        'map-assistant' => ['title' => 'Ask the map and field-visit priority', 'topics' => ['map-assistant'], 'primary' => ['map-assistant'], 'audience' => 'office'],
     ];
 
     private const OFFICE_ROLES = [

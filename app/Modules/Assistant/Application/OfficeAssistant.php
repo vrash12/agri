@@ -48,6 +48,8 @@ final class OfficeAssistant
         'assistant-privacy' => ['module' => 'other', 'question' => 'Who is the AgriLGU Assistant, what can it answer, and what information stays private or is sent to OpenAI?'],
         'data-quality' => ['module' => 'farmers', 'question' => 'How do authorized staff review incomplete farmer references, duplicate claims and import validation errors without inventing missing information?'],
         'farmer-registry' => ['module' => 'farmers', 'question' => 'How do authorized office staff create or update farmer registry records and import approved farmer workbooks?'],
+        'period-reports' => ['module' => 'dashboard', 'question' => 'How do authorized office users find automatic monthly reports, generate a period report, download or print it, and read the dashboard municipality comparison?'],
+        'map-assistant' => ['module' => 'farmers', 'question' => 'How do authorized office users ask the parcel map a question, use the field-visit priority layer and read a parcel summary, and what are their limits?'],
         'registry-sections' => ['module' => 'farmers', 'question' => 'How do authorized office users review Outside LGU and Delisted workbook rows, and how do these differ from active farmer profiles?'],
         'lgu-settings' => ['module' => 'other', 'question' => 'How do authorized office users maintain LGU profiles, farmer card issuer details and public LGU websites, and what does subdomain activation require?'],
         'assistance-management' => ['module' => 'assistance', 'question' => 'How do authorized office staff record agriculture and fisheries releases, quantities and rice distribution sheets?'],

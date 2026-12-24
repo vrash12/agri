@@ -202,8 +202,12 @@ final class MapQuestionAnswers
             $query->where('pcs.crop', '!=', 'not_recorded')->whereNotExists(function (QueryBuilder $harvest) use ($year, $season): void {
                 $harvest->selectRaw('1')->from('harvest_records as h')
                     ->whereColumn('h.municipality_id', 'farmers.municipality_id')
+                    ->whereColumn('h.farmer_id', 'farm_plots.farmer_id')
                     ->where('h.harvest_year', $year)->where('h.season', $season)
-                    ->where(fn (QueryBuilder $link) => $link->whereColumn('h.farm_plot_id', 'farm_plots.id')->orWhereColumn('h.parcel_crop_season_id', 'pcs.id'));
+                    ->where(fn (QueryBuilder $link) => $link->whereColumn('h.farm_plot_id', 'farm_plots.id')->orWhereColumn('h.parcel_crop_season_id', 'pcs.id'))
+                    // If both links are present, both must describe this parcel.
+                    ->where(fn (QueryBuilder $link) => $link->whereNull('h.farm_plot_id')->orWhereColumn('h.farm_plot_id', 'farm_plots.id'))
+                    ->where(fn (QueryBuilder $link) => $link->whereNull('h.parcel_crop_season_id')->orWhereColumn('h.parcel_crop_season_id', 'pcs.id'));
             });
         }
         $columns = ['farm_plots.id', 'farm_plots.farmer_id', 'pcs.crop'];

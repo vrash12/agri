@@ -1302,6 +1302,7 @@ var PopoverElement = maps3d.PopoverElement;
     });
     host.appendChild(map3d);
     window.ReusableGoogleMap?.report('farmers-3d', 'created');
+    window.WaterSourcesLayer?.attach?.({map: map3d, maps3d: maps3d});
 
     var mapLabelsButton = document.getElementById('toggleFarmerMapLabels');
     if (mapLabelsButton) {
@@ -1424,9 +1425,12 @@ var PopoverElement = maps3d.PopoverElement;
       var year = document.getElementById('parcelCropYear');
       var enabled = document.getElementById('parcelCropMode').value === 'crops';
       if (!year.reportValidity()) return;
+      var previousCropPeriod = cropSettings.year + '/' + cropSettings.season;
       cropSettings = { enabled: enabled, icons: true,
         year: year.validity.valid ? Number(year.value) : cropSettings.year, season: document.getElementById('parcelCropSeason').value,
         filter: document.getElementById('parcelCropFilter').value };
+      if (parcelMapQuestions && typeof parcelMapQuestions.contextChanged === 'function') parcelMapQuestions.contextChanged();
+      if (previousCropPeriod !== cropSettings.year + '/' + cropSettings.season && window.__parcelMapInsightsController) window.__parcelMapInsightsController.invalidate();
       document.querySelectorAll('[data-plot-crop-id]').forEach(function (link) {
         link.href = (window.__parcelCropEditUrl || '').replace('__ID__', encodeURIComponent(link.dataset.plotCropId))
           + '?year=' + cropSettings.year + '&season=' + cropSettings.season;
@@ -1728,6 +1732,7 @@ var PopoverElement = maps3d.PopoverElement;
     }
 
     function selectSavedPlot(plotId) {
+      if (String(selectedPlotId || '') !== String(plotId || '') && window.__parcelMapInsightsController) window.__parcelMapInsightsController.invalidate();
       selectedPlotId = plotId == null ? null : String(plotId);
       if (selectedPlotOverlay) applySavedPlotAppearance(selectedPlotOverlay);
       syncSavedPlotSelection();
@@ -2192,7 +2197,7 @@ function reloadSelectedFarmerPlots(autoZoom) {
       var ffrs = farmer ? String(farmer.ffrs || '').trim() : '';
       var plotName = String(plot && plot.name ? plot.name : 'Saved parcel').trim();
       var flag = parcelHighlights && window.ParcelMapAssistant ? parcelHighlights.entry(plot && plot.id) : null;
-      var flagHtml = flag ? (flag.question ? window.ParcelMapAssistant.questionChip(flag) : window.ParcelMapAssistant.chipsHtml(flag)) : '';
+      var flagHtml = flag ? window.ParcelMapAssistant.entryChipsHtml(flag) : '';
 
       parcelHoverCardEl.innerHTML =
         '<span class="parcel-hover-card-label">Parcel owner</span>' +
@@ -4026,7 +4031,7 @@ window.__handleDownloadAllPlots = handleDownloadAllPlots;
     });
     list.querySelectorAll('[data-parcel-flags]').forEach(function (element) {
       var flag = parcelHighlights && window.ParcelMapAssistant ? parcelHighlights.entry(element.getAttribute('data-parcel-flags')) : null;
-      var html = flag ? (flag.question ? window.ParcelMapAssistant.questionChip(flag) : window.ParcelMapAssistant.chipsHtml(flag)) : '';
+      var html = flag ? window.ParcelMapAssistant.entryChipsHtml(flag) : '';
       if (element.innerHTML !== html) element.innerHTML = html;
       element.hidden = !html;
     });
@@ -4088,6 +4093,7 @@ window.__handleDownloadAllPlots = handleDownloadAllPlots;
           '<button type="button" class="btn btn-soft btn-sm" data-action="focusPlot" data-plot-id="' + escapeHtml(pl.id) + '">Show on map</button>' +
           (window.__parcelSatelliteUrl ? '<a class="btn btn-soft btn-sm" data-action="openSatellite" data-plot-id="' + escapeHtml(pl.id) + '" aria-haspopup="dialog" aria-controls="parcelSatelliteModal" href="' + escapeHtml(window.__parcelSatelliteUrl.replace('__ID__', encodeURIComponent(pl.id))) + '">Satellite field check</a>' : '') +
           (window.__parcelAgronomyUrl ? '<a class="btn btn-soft btn-sm" data-plot-agronomy-id="' + escapeHtml(pl.id) + '" href="' + escapeHtml(window.__parcelAgronomyUrl.replace('__ID__', encodeURIComponent(pl.id)) + '?year=' + cropSettings.year + '&season=' + cropSettings.season) + '">Crop guidance &amp; field checks</a>' : '') +
+          (window.__parcelAgronomyUrl ? '<a class="btn btn-soft btn-sm" data-action="explainParcel" data-plot-id="' + escapeHtml(pl.id) + '" data-plot-agronomy-id="' + escapeHtml(pl.id) + '" aria-haspopup="dialog" aria-controls="parcelMapInsights" href="' + escapeHtml(window.__parcelAgronomyUrl.replace('__ID__', encodeURIComponent(pl.id)) + '?year=' + cropSettings.year + '&season=' + cropSettings.season) + '">Explain this parcel</a>' : '') +
           '<a class="btn btn-soft btn-sm" data-action="openCropModal" data-plot-crop-id="' + escapeHtml(pl.id) + '" aria-haspopup="dialog" aria-controls="parcelCropModal" href="' + escapeHtml((window.__parcelCropEditUrl || '').replace('__ID__', encodeURIComponent(pl.id)) + '?year=' + cropSettings.year + '&season=' + cropSettings.season) + '">Seasonal crops &amp; drawings</a>' +
           '</div><div class="map-plot-action-group"><small>Boundary &amp; copies</small>' +
           (window.__canManageOperationalData ? '<button type="button" class="btn btn-soft btn-sm" data-action="editPlot" data-plot-id="' + escapeHtml(pl.id) + '">Edit boundary</button>' : '') +
@@ -4119,6 +4125,23 @@ window.__handleDownloadAllPlots = handleDownloadAllPlots;
       if (typeof window.__openParcelSatelliteModal === 'function' && window.__openParcelSatelliteModal(pid, this)) {
         event.preventDefault();
         event.stopPropagation();
+      }
+    });
+  }
+
+  var btnsExplain = list.querySelectorAll('[data-action="explainParcel"]');
+  for (var x4 = 0; x4 < btnsExplain.length; x4++) {
+    btnsExplain[x4].addEventListener('click', function (event) {
+      var pid = this.getAttribute('data-plot-id'), insight = window.__parcelMapInsightsController;
+      var parcel = pid ? getPlotById(pid) : null;
+      if (!pid || !parcel || !insight) return;
+      selectSavedPlot(pid);
+      if (insight.open({ plotId: pid, farmerId: selectedFarmerId, year: cropSettings.year, season: cropSettings.season,
+        label: String(parcel.name || 'Selected parcel').slice(0, 160),
+        compareOptions: plots.filter(function (candidate) { return String(candidate.id) !== String(pid); }).slice(0, 101).map(function (candidate) {
+          return {plotId: candidate.id, label: String(candidate.name || ('Parcel ' + candidate.id)).slice(0, 160)};
+        }) }, this)) {
+        event.preventDefault(); event.stopPropagation();
       }
     });
   }

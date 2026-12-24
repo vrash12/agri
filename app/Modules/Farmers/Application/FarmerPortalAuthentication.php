@@ -20,6 +20,14 @@ final class FarmerPortalAuthentication
 
     public function login(Request $request): void
     {
+        $account = $this->verifyCredentials($request);
+        $this->startSession($request, $account);
+        $this->audit('farmer_portal_login', $account, 'Farmer signed in to their portal.');
+    }
+
+    /** Shared credential verification; mobile sign-in never starts a browser session. */
+    public function verifyCredentials(Request $request): FarmerPortalAccount
+    {
         $identifier = trim((string) $request->input('login_id'));
         $account = $this->findAccount($identifier);
         $keys = $this->throttleKeys($request, $identifier, $account);
@@ -43,8 +51,8 @@ final class FarmerPortalAuthentication
         foreach ($keys as $key) {
             RateLimiter::clear($key);
         }
-        $this->startSession($request, $account);
-        $this->audit('farmer_portal_login', $account, 'Farmer signed in to their portal.');
+
+        return $account;
     }
 
     public function activate(Request $request): void

@@ -87,7 +87,7 @@
   @if(session('success'))<div class="module-alert">{{ session('success') }}</div>@endif
   @if(session('error'))<div class="module-alert module-alert-error">{{ session('error') }}</div>@endif
 
-  <section class="module-kpis" aria-label="Machinery inventory summary">
+  <section class="module-kpis module-kpis-compact" aria-label="Machinery inventory summary">
     <article class="module-kpi">
       <div class="module-kpi-top"><span class="module-kpi-label">Registered assets</span><span class="module-kpi-icon"><svg viewBox="0 0 24 24"><path d="M4 15h16v4H4zM7 15V9h7l3 6M8 19v2M17 19v2"></path><circle cx="8" cy="18" r="1"></circle><circle cx="17" cy="18" r="1"></circle></svg></span></div>
       <strong>{{ number_format((int) ($summary->total ?? 0)) }}</strong>

@@ -5,6 +5,12 @@ namespace App\Modules\Climate\Application;
 /** Combines field checks with existing evidence without requesting satellite processing. */
 final class ParcelStressMonitor
 {
+    /** Crop stages treated as a growing crop for water and satellite-change prompts. */
+    public const ACTIVE_STAGES = ['establishment', 'vegetative', 'flowering', 'grain_filling'];
+
+    /** Recorded field conditions that count as a visible crop problem. */
+    public const STRESS_CONDITIONS = ['wilting', 'yellowing', 'waterlogged'];
+
     public function summarize(?array $assessment, array $climateMonitoring, array $satelliteHistory): array
     {
         $assessment ??= [];
@@ -24,7 +30,7 @@ final class ParcelStressMonitor
         if ($oldCycle) {
             $stage = null;
         }
-        $active = in_array($stage, ['establishment', 'vegetative', 'flowering', 'grain_filling'], true);
+        $active = in_array($stage, self::ACTIVE_STAGES, true);
         $inactive = in_array($stage, ['not_planted', 'harvested'], true);
         $condition = $observed ? ParcelSuitability::choice($assessment['field_condition'] ?? null,
             ['normal', 'wilting', 'yellowing', 'waterlogged']) : null;
@@ -72,7 +78,7 @@ final class ParcelStressMonitor
                 'detail' => 'The latest field record reports '.($water === 'limited' ? 'limited water' : 'no available water').'. Confirm soil moisture and the next usable water supply.',
                 'scope' => 'Parcel field check', 'date' => $waterDate->toDateString()];
         }
-        if ($observed && ! $inactive && in_array($condition, ['wilting', 'yellowing', 'waterlogged'], true)) {
+        if ($observed && ! $inactive && in_array($condition, self::STRESS_CONDITIONS, true)) {
             $fieldConcern = true;
             $signals[] = ['key' => 'field_condition', 'title' => match ($condition) {
                 'wilting' => 'Wilting was reported', 'yellowing' => 'Yellowing was reported', default => 'Waterlogging was reported',

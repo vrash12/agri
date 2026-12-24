@@ -38,6 +38,7 @@
   ];
   $mapQuery = $profile->latitude !== null && $profile->longitude !== null ? $profile->latitude.','.$profile->longitude : $profile->office_address;
   $logoUrl = $profile->logo_path ? route('settings.lgu.logo', $municipality) : null;
+  $signatureUrl = $signatory['signature_url'] ?? null;
   $province = $municipality->supervisingProvince->name;
 @endphp
 <div class="module-page lgu-set">
@@ -103,7 +104,7 @@
         </section>
 
         <section class="module-form-section" aria-labelledby="lguSignatoryHeading">
-          <div class="module-form-section-head">@include('public-lgu.partials.icon', ['name' => 'card'])<div><h2 id="lguSignatoryHeading">Farmer ID signatory</h2><p>Printed beneath the office signature line on the back of each card.</p></div></div>
+          <div class="module-form-section-head">@include('public-lgu.partials.icon', ['name' => 'card'])<div><h2 id="lguSignatoryHeading">Farmer ID signatory &amp; signature</h2><p>The municipal agriculturist or other officer who signs this LGU's farmer cards. Printed on the back of each card.</p></div></div>
           <div class="module-form-body"><div class="module-form-grid">
             @foreach($sections['signatory'] as $field)
               <x-module.field :name="$field['name']" :label="$field['label']">
@@ -113,7 +114,36 @@
               </x-module.field>
             @endforeach
           </div>
-          <p class="lgu-set-note">@include('public-lgu.partials.icon', ['name' => 'user', 'size' => 18])<span>Enter the name and position together, or clear both to omit the office signature line. Cards are signed in ink after printing; no signature image is stored.</span></p>
+          <p class="lgu-set-note">@include('public-lgu.partials.icon', ['name' => 'user', 'size' => 18])<span>Enter the name and position together, or clear both to omit the office signature line.@unless($signatureReady) Cards are signed in ink after printing; stored signatures are awaiting the database update.@endunless</span></p>
+          @if($signatureReady)
+            <h3 class="lgu-set-subhead" id="lguSignatureHeading">Signature on farmer cards</h3>
+            <div class="lgu-set-media">
+              <div class="lgu-set-tile lgu-set-tile-signature" id="signatureTile" data-saved-src="{{ $signatureUrl }}">
+                @if($signatureUrl)<img src="{{ $signatureUrl }}" alt="Stored signature of {{ $signatory['name'] }}" width="240" height="96">
+                @else<span>@include('public-lgu.partials.icon', ['name' => 'pen'])No signature uploaded</span>@endif
+              </div>
+              <div class="lgu-set-picker">
+                <x-module.field name="signature" :label="$signatureUrl ? 'Replace signature' : 'Upload signature'" hint="A scan or clear photo of the signature in dark ink on plain white paper, cropped close to the signature. PNG, JPEG or WebP, up to 4 MB. The background is cleaned to white and the margins are trimmed when you save.">
+                  <div class="module-dropzone">
+                    <span class="module-dropzone-icon">@include('public-lgu.partials.icon', ['name' => 'upload'])</span>
+                    <input type="file" name="signature" id="signature" accept="image/png,image/jpeg,image/webp" data-max-bytes="4194304" data-max-side="2000" data-preview-tile="signatureTile" aria-describedby="signature_hint signature_status signature_error" @error('signature') aria-invalid="true" @enderror>
+                  </div>
+                  <p class="lgu-set-file-status" id="signature_status" aria-live="polite"></p>
+                </x-module.field>
+                <div class="module-form-field">
+                  <label class="lgu-set-check" for="signature_authorized"><input type="checkbox" id="signature_authorized" name="signature_authorized" value="1" @checked(old('signature_authorized')) aria-describedby="signature_authorized_hint signature_authorized_error" @error('signature_authorized') aria-invalid="true" @enderror><span>The signatory authorized placing this signature on farmer cards<span class="module-hint lgu-set-check-hint" id="signature_authorized_hint">Required whenever a signature is uploaded. Upload only the signature of the person named above.</span></span></label>
+                  @error('signature_authorized')<span class="module-hint module-required" id="signature_authorized_error">{{ $message }}</span>@enderror
+                </div>
+                @if($signatureUrl)
+                  <div class="module-form-field">
+                    <label class="lgu-set-check" for="remove_signature"><input type="checkbox" id="remove_signature" name="remove_signature" value="1" @checked(old('remove_signature')) aria-describedby="remove_signature_hint remove_signature_error"><span>Remove stored signature<span class="module-hint lgu-set-check-hint" id="remove_signature_hint">Cards go back to a blank line that the signatory signs in ink.</span></span></label>
+                    @error('remove_signature')<span class="module-hint module-required" id="remove_signature_error">{{ $message }}</span>@enderror
+                  </div>
+                @endif
+              </div>
+            </div>
+            <p class="lgu-set-note">@include('public-lgu.partials.icon', ['name' => 'card', 'size' => 18])<span>When a signature is stored, it is placed above the office signature line on the back of every {{ $municipality->name }} farmer card: preview, print and PNG download. It is removed automatically if the signatory's name changes, so a new officer never inherits it. The cardholder still signs in ink. The signature is never shown on the public LGU website.</span></p>
+          @endif
           </div>
         </section>
 
@@ -165,7 +195,7 @@
             <span><span class="lgu-issuer-office" data-preview="office">{{ old('office_name', $initial('office_name')) ?: 'Agriculture office' }}</span><span class="lgu-issuer-place">{{ $municipality->name }}, {{ $province }}</span></span>
           </div>
           @php $signer = old('signatory_name', $initial('signatory_name')); $signerTitle = old('signatory_title', $initial('signatory_title')); @endphp
-          <div class="lgu-issuer-sign" data-preview-sign @if(!$signer && !$signerTitle) hidden @endif><strong data-preview="signer">{{ $signer }}</strong><span data-preview="signer-title">{{ $signerTitle }}</span></div>
+          <div class="lgu-issuer-sign" data-preview-sign @if(!$signer && !$signerTitle) hidden @endif><span class="lgu-issuer-signature" data-preview-signature aria-hidden="true"></span><strong data-preview="signer">{{ $signer }}</strong><span data-preview="signer-title">{{ $signerTitle }}</span></div>
           <p class="lgu-issuer-nosign" data-preview-nosign @if($signer || $signerTitle) hidden @endif>No office signature line</p>
         </div>
         <p style="margin-top:10px">A simplified preview. Open a farmer's ID to see the full card.</p>
@@ -175,7 +205,7 @@
         <h3>@include('public-lgu.partials.icon', ['name' => 'eye'])Where these details appear</h3>
         <ul class="lgu-set-list">
           <li data-done="true">@include('public-lgu.partials.icon', ['name' => 'check'])<span>Farmer card preview, print and PNG download<small>For farmers registered in {{ $municipality->name }}</small></span></li>
-          <li data-done="true">@include('public-lgu.partials.icon', ['name' => 'check'])<span>Public LGU website<small>Office name, logo, description, contacts and location become public once the website is published</small></span></li>
+          <li data-done="true">@include('public-lgu.partials.icon', ['name' => 'check'])<span>Public LGU website<small>Office name, logo, description, contacts and location become public once the website is published. The signatory's signature is never published.</small></span></li>
         </ul>
       </div>
 
@@ -241,6 +271,26 @@
   form.addEventListener('lgu:preview-changed', syncLogo);
   document.getElementById('remove_logo')?.addEventListener('change', syncLogo);
   syncLogo();
+
+  // The same for the signature above the signatory line.
+  const signatureTile = document.getElementById('signatureTile');
+  const signatureMark = preview.querySelector('[data-preview-signature]');
+  const syncSignature = () => {
+    if (!signatureTile || !signatureMark) return;
+    const removing = Boolean(document.getElementById('remove_signature')?.checked);
+    const image = signatureTile.querySelector('img');
+    signatureMark.replaceChildren();
+    if (image && !removing) {
+      const copy = new Image();
+      copy.alt = '';
+      copy.src = image.src;
+      signatureMark.append(copy);
+    }
+    signatureTile.classList.toggle('is-removing', removing);
+  };
+  form.addEventListener('lgu:preview-changed', syncSignature);
+  document.getElementById('remove_signature')?.addEventListener('change', syncSignature);
+  syncSignature();
 
   form.addEventListener('submit', () => {
     const button = document.getElementById('saveLguProfile');

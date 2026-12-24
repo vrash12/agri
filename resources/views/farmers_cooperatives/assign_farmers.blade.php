@@ -25,7 +25,7 @@
   @if(session('success'))<div class="module-alert">{{ session('success') }}</div>@endif
   @if($errors->any())<div class="module-alert module-alert-error"><strong>Please review the membership list.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 
-  <section class="module-kpis" aria-label="Membership summary">
+  <section class="module-kpis module-kpis-compact" aria-label="Membership summary">
     <article class="module-kpi"><div class="module-kpi-top"><span class="module-kpi-label">Selected members</span><span class="module-kpi-icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"></circle><path d="M3 20a6 6 0 0 1 12 0M16 11a4 4 0 0 1 4 4v5"></path></svg></span></div><strong id="selectedMemberCount">{{ count($selectedFarmerIds) }}</strong><small>Farmers ready to save</small></article>
     <article class="module-kpi"><div class="module-kpi-top"><span class="module-kpi-label">Available farmers</span><span class="module-kpi-icon module-kpi-icon-blue"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg></span></div><strong>{{ number_format($farmers->count()) }}</strong><small>Within the assigned municipality</small></article>
     <article class="module-kpi"><div class="module-kpi-top"><span class="module-kpi-label">Selected farm area</span><span class="module-kpi-icon module-kpi-icon-amber"><svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"></path></svg></span></div><strong id="selectedAreaTotal">{{ number_format($selectedArea, 2) }} <small>ha</small></strong><small>Combined recorded farm area</small></article>

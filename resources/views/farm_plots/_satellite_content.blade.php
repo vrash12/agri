@@ -1,5 +1,6 @@
 @php($modal = $modal ?? false)
 @php($indexes = $indexes ?? \App\Modules\Climate\Application\SatelliteIndex::definitions())
+@php($savedHistory = $savedHistory ?? array_fill_keys(\App\Modules\Climate\Application\SatelliteIndex::IDS, []))
 <div class="module-page satellite-page" id="satellitePage">
   <header class="satellite-heading">
     <div><div class="module-eyebrow">{{ $plot->farmer->municipality?->name }} · {{ $modal ? 'Selected parcel' : 'Satellite field check' }}</div>
@@ -93,6 +94,10 @@
     <div class="satellite-chart" id="satelliteChart" aria-label="Index observations; complete values in the table below"></div>
     <div class="module-table-scroll"><table class="module-table"><thead><tr><th scope="col">Date (UTC)</th><th scope="col" id="satelliteHistoryMean">Average NDVI</th><th scope="col">Lowest reading</th><th scope="col">Highest reading</th><th scope="col">Usable image cells</th><th scope="col">Result</th></tr></thead><tbody id="satelliteHistory"><tr><td colspan="6">Find pictures to see the readings.</td></tr></tbody></table></div>
   </details>
+  <section class="module-panel satellite-saved-timeline" id="satelliteSavedTimelinePanel" aria-labelledby="satelliteSavedTimelineTitle" hidden>
+    <div class="module-panel-head"><div><h2 id="satelliteSavedTimelineTitle">Saved readings timeline</h2><p id="satelliteSavedTimelineLead">Scrub previously saved readings for this parcel without starting a new satellite request.</p></div></div>
+    <div class="module-form-body"><div id="satelliteSavedTimeline"></div></div>
+  </section>
   <details class="module-panel satellite-method"><summary>How satellite checks work</summary>
     <p>These are dated pictures, not a live view. We use Sentinel-2 images with clouds, shadows and missing data filtered out. A clear picture may cover only part of the parcel; small or narrow parcels may have very few usable pixels. Missing readings never mean zero.</p>
     <p>NDVI measures plant greenness. NDMI indicates vegetation water content, not soil moisture. SAVI reduces the effect of bare soil; EVI helps compare thick vegetation. Crop stage, standing water and recent harvest can affect every result.</p>
@@ -107,12 +112,15 @@
   'googleKey' => (string) config('services.google_maps.key', ''),
   'imageUrl' => route('farm-plots.satellite.image', $plot),
   'indexes' => $indexes,
+  'savedHistory' => $savedHistory, 'savedCloudLimits' => $savedCloudLimits ?? [],
   'contextVersion' => hash('sha256', json_encode([
     $plot->name, $plot->updated_at, $plot->farmer_id, $plot->farmer?->municipality_id,
     auth()->id(), auth()->user()?->role, auth()->user()?->province_id, auth()->user()?->municipality_id,
-    $configured, $from, $to, csrf_token(), $indexes, @filemtime(public_path('js/parcel-satellite.js')),
+    $configured, $from, $to, csrf_token(), $indexes, $savedHistory, @filemtime(public_path('js/parcel-satellite.js')),
+    @filemtime(public_path('js/parcel-satellite-timeline.js')),
   ], JSON_THROW_ON_ERROR)),
 ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 <script>window.__mapUsage = @json(['url' => route('usage.map-events'), 'token' => csrf_token()]);</script>
 <script src="{{ asset('js/reusable-google-map.js') }}?v={{ @filemtime(public_path('js/reusable-google-map.js')) ?: 1 }}" defer></script>
+<script src="{{ asset('js/parcel-satellite-timeline.js') }}?v={{ @filemtime(public_path('js/parcel-satellite-timeline.js')) ?: 1 }}" defer></script>
 <script src="{{ asset('js/parcel-satellite.js') }}?v={{ @filemtime(public_path('js/parcel-satellite.js')) ?: 1 }}" defer></script>

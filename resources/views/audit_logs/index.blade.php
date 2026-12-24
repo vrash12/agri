@@ -171,7 +171,7 @@
     @include('partials.pagination', ['paginator' => $records, 'label' => 'audit event'])
   </section>
   <details class="module-more audit-reports"><summary>Activity reports</summary><div class="module-more-content">
-  <section class="module-kpis" aria-label="Audit summary">
+  <section class="module-kpis module-kpis-compact" aria-label="Audit summary">
     <article class="module-kpi">
       <div class="module-kpi-top"><span class="module-kpi-label">Matching activities</span><span class="module-kpi-icon"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg></span></div>
       <strong>{{ number_format((int) $stats['total']) }}</strong>

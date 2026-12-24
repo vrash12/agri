@@ -95,6 +95,33 @@ class DashboardPresentationTest extends TestCase
         $this->assertStringNotContainsString('backup', $monthlySection[0]);
     }
 
+    public function test_zero_key_figures_explain_themselves_and_offer_actions_only_to_writers(): void
+    {
+        $this->signInForView(User::ROLE_MUNICIPAL_STAFF);
+        $html = (string) $this->view('dashboard', ['stats' => ['total_farmers' => 0, 'monthly_distribution_records' => 0, 'total_machineries' => 0, 'available_machineries' => 0]]);
+        $this->assertStringContainsString('No farmers are registered in this area yet.', $html);
+        $this->assertStringContainsString('Add the first farmer', $html);
+        $this->assertStringContainsString('No releases are recorded for', $html);
+        $this->assertStringContainsString('Record a release', $html);
+        $this->assertStringContainsString('No machinery is registered yet.', $html);
+        $this->assertStringContainsString(route('machinery-inventory.create'), $html);
+
+        // Assets exist but none is available; farmers exist but none is mapped.
+        $html = (string) $this->view('dashboard', ['stats' => ['total_farmers' => 12, 'mapped_farmers' => 0, 'monthly_distribution_records' => 3, 'total_machineries' => 4, 'available_machineries' => 0]]);
+        $this->assertStringContainsString('None of the 4 registered assets is marked available right now.', $html);
+        $this->assertStringContainsString('No parcels are mapped yet.', $html);
+        $this->assertStringNotContainsString('No releases are recorded for', $html);
+        $this->assertStringNotContainsString('No farmers are registered', $html);
+
+        // Read-only oversight sees the explanation but no write shortcut.
+        $this->signInForView(User::ROLE_SUPER_ADMIN);
+        $html = (string) $this->view('dashboard', ['stats' => ['total_farmers' => 0, 'monthly_distribution_records' => 0, 'total_machineries' => 0]]);
+        $this->assertStringContainsString('No machinery is registered yet.', $html);
+        $this->assertStringNotContainsString('Add the first farmer', $html);
+        $this->assertStringNotContainsString('Record a release', $html);
+        $this->assertStringNotContainsString(route('machinery-inventory.create'), $html);
+    }
+
     public function test_default_dashboard_has_four_metrics_and_three_actions_with_reports_closed(): void
     {
         $this->signInForView(User::ROLE_MUNICIPAL_STAFF);

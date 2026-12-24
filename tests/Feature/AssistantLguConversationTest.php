@@ -39,7 +39,7 @@ class AssistantLguConversationTest extends TestCase
             ->assertOk()->assertJsonPath('source', 'records')->assertJsonPath('report', $report)
             ->assertJsonPath('evidence.scope', 'Test LGU')->assertJsonStructure(['evidence' => ['checked_at', 'period', 'sources', 'limitations']]);
         $this->assertNotEmpty($response->json('evidence.sources'));
-        $this->assertLessThanOrEqual(8, count($response->json('evidence.sources')));
+        $this->assertLessThanOrEqual(12, count($response->json('evidence.sources')));
         $this->assertLessThanOrEqual(6000, mb_strlen($response->json('answer')));
         $token = $response->json('context');
         $this->assertSame($report, app(AssistantConversationContext::class)->read($this->staff, session()->getId(), $token)['task']);

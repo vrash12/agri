@@ -92,4 +92,56 @@ class OperationsPresentationTest extends TestCase
         $this->actingAs(OperationsViewFixtures::user(User::ROLE_PROVINCIAL_VET));
         $this->view('anti_rabies_vaccinations.index', OperationsViewFixtures::data('anti_rabies_vaccinations.index'))->assertSee('Record service');
     }
+
+    /** @return array<string, array<int, string>> group label => module labels, as the menu shows them */
+    private function menu(string $role): array
+    {
+        $this->actingAs(OperationsViewFixtures::user($role));
+        $view = $role === User::ROLE_PROVINCIAL_VET ? 'anti_rabies_vaccinations.index' : 'agricultural_machineries.index';
+        $document = new \DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8"?>'.$this->view($view, OperationsViewFixtures::data($view)));
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $xpath = new \DOMXPath($document);
+        $groups = [];
+        foreach ($xpath->query('//section[@class="nav-section"]') as $section) {
+            $groups[trim($xpath->query('.//*[@class="nav-title"]', $section)->item(0)->textContent)] = array_map(
+                fn ($node) => trim($node->textContent), iterator_to_array($xpath->query('.//*[@class="nav-text"]', $section)));
+        }
+
+        return $groups;
+    }
+
+    public function test_the_menu_groups_modules_by_purpose_without_losing_or_repeating_any(): void
+    {
+        foreach ([User::ROLE_MUNICIPAL_STAFF, User::ROLE_MUNICIPAL_HEAD, User::ROLE_SUPER_ADMIN] as $role) {
+            $menu = $this->menu($role);
+            $this->assertSame(['Dashboard', 'Farmers', 'Agriculture & Fisheries', 'Harvest Records'], array_slice($menu['Daily work'], 0, 4), $role);
+            $this->assertContains('El Niño Readiness', $menu['Water & climate'], $role);
+            $this->assertSame(['Animal Health', 'Farmers Cooperative', 'Machinery Inventory'], $menu['Services & assets'], $role);
+            $all = array_merge(...array_values($menu));
+            $this->assertSame($all, array_values(array_unique($all)), $role);
+            $this->assertNotContains([], $menu, $role);
+        }
+        $this->assertContains('Backup Folder', $this->menu(User::ROLE_MUNICIPAL_STAFF)['Office tools']);
+        $this->assertNotContains('Backup Folder', array_merge(...array_values($this->menu(User::ROLE_SUPER_ADMIN))));
+    }
+
+    public function test_a_veterinary_account_still_sees_animal_health_only(): void
+    {
+        $menu = $this->menu(User::ROLE_PROVINCIAL_VET);
+        $this->assertSame(['Animal Health'], $menu['Veterinary Operations']);
+        foreach (['Daily work', 'Water & climate', 'Services & assets', 'Office tools'] as $group) {
+            $this->assertArrayNotHasKey($group, $menu);
+        }
+    }
+
+    public function test_screen_reader_text_is_styled_and_phone_filters_opt_in(): void
+    {
+        $html = (string) $this->view('anti_rabies_vaccinations.index', OperationsViewFixtures::data('anti_rabies_vaccinations.index'));
+        $this->assertMatchesRegularExpression('/\.sr-only \{[^}]*clip-path/', $html);
+        $this->assertStringContainsString('data-filter-collapse', $html);
+        $this->assertStringContainsString('js/page-comforts.js', $html);
+    }
 }

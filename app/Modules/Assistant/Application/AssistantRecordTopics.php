@@ -60,9 +60,11 @@ final class AssistantRecordTopics
         if (! preg_match('/\b(?:barangays?|brgys?|farm[ -]locations?|locations?)\b/u', $text)) {
             return false;
         }
-        $area = '(?:in|for|within|sa) (?:our|my|the assigned|ating|aming) (?:lgu|office|area)';
+        $area = '(?:in|for|within|sa) (?:our|my|the assigned|ating|aming) (?:lgu|office|area|municipality|town|city|bayan)';
         $period = '(?:(?:for|in|sa|noong) )?(?:\d{4}|(?:the )?(?:same|that|last|previous|prior|this|current) year|(?:parehong|nakaraang|ngayong) taon|taong iyon)';
-        $text = preg_replace('/^(?:show(?: me)?|summarize|count|give me|how many|what about|ipakita|ibuod|bilangin|ilan)(?: ang)? /u', '', $text);
+        $text = preg_replace('/^(?:show(?: me)?|summarize|count|give me|how many|what about|break ?down|ipakita|ibuod|bilangin|ilang?)(?: ang)? /u', '', $text);
+        // "The number of farmers per barangay" asks for the same counts.
+        $text = preg_replace('/^(?:the )?(?:total )?(?:number|count|counts|totals?) of /u', '', $text);
         $text = preg_replace('/^(?:(?:our|my|the|a|current|registered|recorded|ating|aming|mga) )+/u', '', $text);
         $text = preg_replace('/ (?:natin|namin)\b/u', '', $text);
         $text = preg_replace('/ '.$area.'$/u', '', $text);
@@ -77,13 +79,16 @@ final class AssistantRecordTopics
         $place = '(?:barangays?|brgys?\.?|farm[ -]locations?|locations?)';
         $grouping = '(?:by|per|for each|in each|across)';
         $summary = '(?:breakdown|summary|overview|report|counts?|totals?)';
+        // Verb fillers between a subject and its grouping carry no filter:
+        // "farmers do we have in each barangay", "farmers are there per barangay".
+        $text = preg_replace('/^('.$subject.') (?:do we have|we have|are there|are recorded|are) (?='.$grouping.' )/u', '$1 ', $text);
 
         return (bool) preg_match('/^(?:'
             .'(?:barangay|brgy\.?|farm[ -]location)(?:[ -]level)? '.$summary.'(?: (?:of|for) '.$subject.')?'
             .'|farm[ -]locations?'
             .'|(?:'.$subject.' )?'.$summary.' '.$grouping.' '.$place
             .'|(?:'.$subject.' )?'.$grouping.' '.$place.'(?: '.$summary.')?'
-            .'|(?:(?:bilang|buod) ng )?(?:'.$filipino.' )?(?:sa |ng )?(?:bawat|kada) (?:barangay|brgy\.?)'
+            .'|(?:(?:bilang|buod) ng )?(?:'.$filipino.' )?(?:ang )?(?:nasa |sa |ng )?(?:bawat|kada) (?:barangay|brgy\.?)'
             .'|(?:'.$filipino.' )?(?:ayon|batay) sa (?:barangay|brgy\.?)'
             .')$/u', $text);
     }

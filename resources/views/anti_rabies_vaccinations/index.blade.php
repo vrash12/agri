@@ -24,7 +24,7 @@
       .animal-health-register .module-row-actions .module-button{min-height:44px}
     }
     @media(max-width:520px){
-      .animal-health-register tr{grid-template-columns:1fr;gap:12px}
+      .animal-health-register tr{gap:12px;padding:16px 0}
       .animal-health-register .module-row-actions{justify-content:flex-start}
     }
   </style>
@@ -100,7 +100,7 @@
 
   <section class="module-panel">
     <div class="module-panel-head"><div><h2>Find animal-health records</h2><p>Search owners, animals, products, or diagnoses and narrow by service, species, location, and year.</p></div>@if($hasFilters)<span class="module-panel-tag">Filtered view</span>@endif</div>
-    <form class="module-filter" method="GET" action="{{ route('anti-rabies-vaccinations.index') }}">
+    <form class="module-filter" method="GET" action="{{ route('anti-rabies-vaccinations.index') }}" data-filter-collapse>
       <div class="module-filter-grid">
         <div class="module-field module-field-search"><label for="vaccinationSearch">Search</label><div class="module-search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input class="module-input" id="vaccinationSearch" type="search" name="q" value="{{ $q ?? '' }}" placeholder="Owner, animal, product, diagnosis, or notes"></div></div>
         @if($canChooseMunicipality ?? false)

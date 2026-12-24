@@ -59,6 +59,7 @@ final class AssistantBarangayIntentTest extends TestCase
         return [
             ['Summarize our farmers', 'farmers'], ['Show assistance for 2025', 'assistance'], ['Show harvests in my LGU for 2025', 'harvests'],
             ['Summarize crops', 'crops'], ['Summarize registry sections', 'registry-sources'], ['What needs attention in our registry?', 'data-quality'],
+            ['What needs attention in the registry?', 'data-quality'], ['What needs attention in the registry of Paniqui?', 'clarification'],
             ['How do I use the farmer registry?', 'help'], ['Show farmers by province', 'clarification'], ['Summarize our workspace', 'summary'],
         ];
     }

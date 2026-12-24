@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Municipality;
 use App\Models\MunicipalityProfile;
+use App\Modules\LocalGovernment\Application\MunicipalityProfiles;
 use App\Support\MunicipalityAccess;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -43,11 +44,26 @@ class UpdateMunicipalityProfileRequest extends FormRequest
             'signatory_title' => ['nullable', 'required_with:signatory_name', 'string', 'max:100'],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048', 'dimensions:min_width=64,min_height=64,max_width=2400,max_height=2400', Rule::prohibitedIf($this->boolean('remove_logo'))],
             'remove_logo' => ['sometimes', 'boolean'],
+            // A signature is accepted only for a named signatory and with the signatory's stated consent.
+            'signature' => ['bail', 'nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:4096', 'dimensions:min_width=200,min_height=60,max_width=3000,max_height=3000',
+                Rule::prohibitedIf($this->boolean('remove_signature') || ! MunicipalityProfiles::signatureReady()),
+                function ($attribute, $value, $fail) {
+                    if (blank($this->input('signatory_name')) || blank($this->input('signatory_title'))) {
+                        $fail('Enter the signatory\'s name and position before uploading a signature.');
+                    }
+                }],
+            'signature_authorized' => Rule::when($this->hasFile('signature'), ['accepted'], ['nullable']),
+            'remove_signature' => ['sometimes', 'boolean'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['signature_authorized.accepted' => 'Confirm that the signatory authorized this use of their signature.'];
     }
 
     public function attributes(): array
     {
-        return ['_record_version' => 'settings version', 'website_url' => 'official website', 'logo' => 'LGU logo'];
+        return ['_record_version' => 'settings version', 'website_url' => 'official website', 'logo' => 'LGU logo', 'signature' => 'signature image', 'signature_authorized' => 'authorization'];
     }
 }

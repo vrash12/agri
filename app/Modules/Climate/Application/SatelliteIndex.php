@@ -9,6 +9,12 @@ final class SatelliteIndex
 {
     public const IDS = ['ndvi', 'ndmi', 'savi', 'evi'];
 
+    /** Sentinel-2 Scene Classification classes kept: 4 vegetation, 5 not vegetated, 6 water. */
+    public const USABLE_SCENE_CLASSES = [4, 5, 6];
+
+    /** Scene cloud-cover limit (%) used by the optional automatic weekly NDVI refresh. */
+    public const AUTOMATIC_SCENE_CLOUD_LIMIT = 40;
+
     public static function definition(string $id): array
     {
         $common = [
@@ -97,7 +103,9 @@ final class SatelliteIndex
         $min = json_encode($definition['minimum'], JSON_THROW_ON_ERROR);
         $max = json_encode($definition['maximum'], JSON_THROW_ON_ERROR);
 
-        return 'function indexValue(s) { if (s.dataMask !== 1 || [4,5,6].indexOf(s.SCL) === -1 || !'.$bands.
+        $classes = json_encode(self::USABLE_SCENE_CLASSES, JSON_THROW_ON_ERROR);
+
+        return 'function indexValue(s) { if (s.dataMask !== 1 || '.$classes.'.indexOf(s.SCL) === -1 || !'.$bands.
             '.every(function(b) { return typeof s[b] === "number" && isFinite(s[b]) && s[b] >= 0; })) return null; '.
             'var d = '.$denominator.'; if (!isFinite(d) || Math.abs(d) <= 0.000001) return null; '.
             'var v = ('.$numerator.')/d; return isFinite(v) && v >= '.$min.' && v <= '.$max.' ? v : null; }';

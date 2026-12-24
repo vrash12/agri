@@ -1,0 +1,9 @@
+Period reports and municipality comparison
+
+Open Reports to see the report archive for your permitted area. AgriLGU creates one automatic monthly report for the previous month on the 1st, for each active municipality and province. Authorized office accounts can also select Generate a report for one month, quarter or year. A request can narrow to a municipality you can already see but never widens your area. Reports stay inside AgriLGU; they are not emailed.
+
+A report holds counts only: registered farmers, farmers added in the period, mapping coverage, missing FFRS and farm-location counts, assistance released by category with unique beneficiaries and quantities per unit, harvests dated in the period per commodity and unit, Animal Health services and animals covered, and machinery availability. It contains no farmer names, identifiers, addresses or contact details. Releases or harvests without a date are counted separately because no period can be assigned. A report generated before its period ends is marked partial. An archived report does not change when records are edited later; generate the period again for current figures.
+
+Open a report to read it, then use Download CSV for its aggregate table or Print or save as PDF. Opening a report rechecks every covered municipality against your current access. Veterinary and GIS evaluator accounts cannot open Reports.
+
+Accounts that see two or more municipalities also get a municipality comparison on the dashboard. It uses one reporting year: rates such as mapping coverage, assistance reach and harvest follow-up, plus counts and production per unit. The Order control sorts by the one selected indicator and keeps Not recorded values last; a rate with no denominator shows Not recorded, not 0%. There is no combined score or ranking. Download CSV exports the same aggregates. The Assistant chat reports one year at a time and does not produce monthly or quarterly totals.

@@ -340,6 +340,15 @@
     .nav-badge{flex:0 0 auto;padding:3px 5px;border-radius:999px;color:#17643a;background:#e7f4eb;font-size:7px;font-weight:950;letter-spacing:.03em;text-transform:uppercase}
     .nav-arrow{display:grid;place-items:center;flex:0 0 auto;width:14px;color:#98a39c;font-size:18px;font-weight:500;transition:transform .15s ease,color .15s ease}
     .nav-badge + .nav-arrow{display:none}
+    .nav-count{flex:0 0 auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;color:#fff;background:#c2410c;font-size:11px;font-weight:800;line-height:1}
+    .nav-count[hidden]{display:none!important}
+    .nav-count:not([hidden]) + .nav-arrow{display:none}
+    body.nav-collapsed .link:has(.nav-count){position:relative}
+    body.nav-collapsed .nav-count{position:absolute;top:1px;right:1px;min-width:16px;height:16px;padding:0 4px;font-size:9px}
+    .farmer-message-toast{position:fixed;top:18px;right:18px;z-index:1400;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;max-width:min(420px,calc(100vw - 36px));padding:12px 14px;border:1px solid #f3c9a8;border-radius:12px;background:#fff7ed;color:#7a2e0e;box-shadow:0 10px 28px rgba(20,40,27,.18);font-size:14px}
+    .farmer-message-toast[hidden]{display:none}
+    .farmer-message-toast a{color:#9a3412;font-weight:800}
+    .farmer-message-toast button{margin-left:auto;border:0;background:transparent;color:#7a2e0e;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
     .link:hover .nav-arrow{color:#17643a;transform:translateX(2px)}
     .nav-tooltip{display:none}
     .link::before{
@@ -911,6 +920,10 @@
 
     /* ===== Tom Select theme ===== */
     .ts-wrapper{ width:100%; }
+    /* The dropdown library copies the select's own classes onto its wrapper, which drew a second box. */
+    .ts-wrapper.module-input,.ts-wrapper.input{ height:auto; min-height:0; padding:0; border:0; background:transparent; box-shadow:none; }
+    .ts-wrapper.single.module-input .ts-control{ min-height:44px; padding-right:34px; border-color:var(--ui-control-border); border-radius:var(--ui-radius-control); font-size:16px; font-weight:400; }
+    .ts-wrapper.single.module-input .ts-control::after{ content:""; position:absolute; top:50%; right:14px; width:7px; height:7px; margin-top:-6px; border:solid var(--ui-text-muted); border-width:0 1.8px 1.8px 0; transform:rotate(45deg); pointer-events:none; }
     .ts-wrapper.single .ts-control{
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -935,22 +948,22 @@
     .ts-control .item{ font-weight: 800; }
 
     /* Shared pagination used by every Laravel paginator. */
-    .agri-pagination{display:flex!important;align-items:center;justify-content:flex-end;width:auto;max-width:100%;margin:0!important;color:#536159;font-size:10px}
+    .agri-pagination{display:flex!important;align-items:center;justify-content:flex-end;width:auto;max-width:100%;margin:0!important;color:#536159;font-size:13px}
     .agri-pagination svg{width:14px!important;height:14px!important;max-width:14px!important;max-height:14px!important;flex:0 0 auto!important;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
     .agri-pagination-desktop,.agri-pagination-simple{display:flex;align-items:center;justify-content:flex-end;gap:6px}
     .agri-pagination-mobile{display:none;align-items:center;justify-content:space-between;width:100%;gap:8px}
     .agri-page-list{display:flex;align-items:center;gap:4px}
-    .agri-page-control,.agri-page-link,.agri-page-ellipsis{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 8px;border:1px solid #dce4de;border-radius:7px;color:#435047;background:#fff;font:inherit;font-weight:850;line-height:1;text-decoration:none;box-shadow:none!important;transition:border-color .15s ease,color .15s ease,background .15s ease}
+    .agri-page-control,.agri-page-link,.agri-page-ellipsis{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:36px;padding:0 8px;border:1px solid #dce4de;border-radius:7px;color:#435047;background:#fff;font:inherit;font-weight:600;line-height:1;text-decoration:none;box-shadow:none!important;transition:border-color .15s ease,color .15s ease,background .15s ease}
     .agri-page-control-wide{gap:5px;padding-inline:10px}
     .agri-page-control:hover,.agri-page-link:hover{color:#17643a;border-color:#9eb5a6;background:#f7faf8}
     .agri-page-link.is-current{color:#fff;border-color:#17643a;background:#17643a;box-shadow:0 3px 8px rgba(23,100,58,.16)!important}
     .agri-page-control.is-disabled{color:#a0aaa3;border-color:#e7ece8;background:#f8faf8;cursor:not-allowed}
-    .agri-page-ellipsis{min-width:22px;padding:0;border-color:transparent;color:#89938c;background:transparent}
+    .agri-page-ellipsis{min-width:22px;padding:0;border-color:transparent;color:#66736b;background:transparent}
     .agri-page-position{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 10px;border:1px solid #e1e7e3;border-radius:7px;color:#66736b;background:#f8faf8;white-space:nowrap}
     .agri-page-position strong{margin:0 3px;color:#17211b}
     .app-list-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:53px;padding:9px 14px;border-top:1px solid #dde5df;background:linear-gradient(180deg,#fff,#fbfcfb)}
     .app-list-range{display:flex;align-items:center;gap:8px;min-width:0;color:#68756d;font-size:9px;line-height:1.4}.app-list-range strong{color:#25342b;font-weight:900}.app-list-range-icon{width:27px;height:27px;display:grid;place-items:center;flex:0 0 auto;border:1px solid #dfe7e1;border-radius:7px;color:#17643a;background:#f4f8f5}.app-list-range-icon svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.app-list-complete{display:inline-flex;align-items:center;gap:6px;padding:6px 8px;border-radius:999px;color:#4f6255;background:#edf4ef;font-size:8px;font-weight:850;white-space:nowrap}.app-list-complete i{width:6px;height:6px;border-radius:50%;background:#3b9a5c}
-    @media(max-width:620px){.agri-pagination{width:100%}.agri-pagination-desktop{display:none}.agri-pagination-mobile{display:flex}.agri-pagination-simple{width:100%;justify-content:space-between}.agri-page-control{min-width:36px;height:34px}.agri-page-control-wide span{display:none}}
+    @media(max-width:620px){.agri-pagination{width:100%}.agri-pagination-desktop{display:none}.agri-pagination-mobile{display:flex}.agri-pagination-simple{width:100%;justify-content:space-between}.agri-page-control{min-width:48px;height:44px}.agri-page-position{min-height:44px}.agri-page-control-wide span{display:none}}
     @media(max-width:620px){.app-list-footer{align-items:stretch;flex-direction:column;padding:10px 12px}.app-list-range{justify-content:center}.app-list-complete{align-self:center}.app-list-footer .agri-pagination{width:100%}}
 
     .grid-2{ display:grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1001,6 +1014,28 @@
     .navlinks .link { min-height: 48px; font-size: 14px; font-weight: 500; border-color: transparent; border-radius: 8px; }
     .navlinks .link:hover { transform: none; background: var(--ui-surface-subtle); box-shadow: none; }
     .navlinks .link.is-active { background: var(--ui-accent-soft); color: var(--ui-primary); box-shadow: none; }
+    /* Used across modules for text meant only for screen readers. */
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+    /* Plain text links follow the theme; :where() keeps any component's own style stronger. */
+    :where(.main) :where(a:not([class])) { color:var(--ui-primary); text-underline-offset:3px; }
+    /* Room to scroll the last controls clear of the assistant button. */
+    .main { padding-bottom:104px; }
+    @media print { .main { padding-bottom:0; } }
+    /* Every row is a link, so the repeated arrows only added noise. */
+    .navlinks .nav-arrow { display: none !important; }
+    /* The phone drawer has its own Close button; collapsing to a rail is a desktop feature. */
+    @media (max-width: 900px) { .nav-hide-btn { display: none !important; } }
+    @media (min-width: 901px) {
+      .navlinks { gap: 2px; }
+      .navlinks .link { min-height: 40px; padding-block: 5px; }
+      .nav-section + .nav-section { margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--ui-border); }
+    }
+    @media (min-width: 901px) and (max-height: 860px) {
+      .nav-title { padding: 6px 10px 3px; }
+      .navlinks { gap: 0; }
+      .navlinks .link { min-height: 36px; padding-block: 3px; }
+      .nav-section + .nav-section { margin-top: 3px; padding-top: 2px; }
+    }
     .nav-ico { width: 28px; height: 28px; background: transparent; border-color: transparent; border-radius: 8px; }
     .link .nav-text { white-space: normal; line-height: 1.4; }
     .nav-tooltip { font-size: 12px; font-weight: 500; }
@@ -1076,6 +1111,10 @@
           'cooperative' => '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.5"></circle><path d="M2.5 20a5.5 5.5 0 0 1 11 0"></path><path d="M13 19a4.5 4.5 0 0 1 8.5 0"></path></svg>',
           'harvest' => '<svg viewBox="0 0 24 24"><path d="M3 21c4-1 7-4 8-8"></path><path d="M11 13c0-4 3-7 7-8 1 5-1 9-5 10-1 .2-2 .2-2-.5Z"></path><path d="M7 21h14"></path></svg>',
           'machinery' => '<svg viewBox="0 0 24 24"><path d="M3 15h18v4H3z"></path><path d="M6 15V9h8l3 6"></path><path d="M9 9V6h4"></path><circle cx="7" cy="19" r="2"></circle><circle cx="18" cy="19" r="2"></circle></svg>',
+          'messages' => '<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"></path><path d="M8.5 11h7M8.5 14h4"></path></svg>',
+          'announcement' => '<svg viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1Z"></path><path d="M16 9a4 4 0 0 1 0 6"></path><path d="M19 6.5a8 8 0 0 1 0 11"></path></svg>',
+          'water' => '<svg viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"></path><path d="M9 15a3 3 0 0 0 3 3"></path></svg>',
+          'soil' => '<svg viewBox="0 0 24 24"><path d="M3 9h18"></path><path d="M3 14h18"></path><path d="M3 19h18"></path><path d="M12 9V4"></path><path d="M12 6c-2-2-4-2-5-1 1 2 3 2 5 1Z"></path><path d="M12 6c2-2 4-2 5-1-1 2-3 2-5 1Z"></path></svg>',
           'chev-left' => '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"></path></svg>',
           'logout' => '<svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5"></path><path d="M15 12H3"></path><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"></path></svg>',
         ];
@@ -1167,6 +1206,50 @@
         ]]);
       }
 
+      // Water sources sit right after Machinery Inventory, only once the migration has run.
+      if (Route::has('water-sources.index') && $user->can('viewAny', \App\Models\WaterSource::class) && \App\Modules\Agriculture\Application\WaterSources::installed()) {
+        $machineryPosition = collect($navigationGroups['operations']['items'])->search(fn ($item) => $item['route'] === 'machinery-inventory.index');
+        array_splice($navigationGroups['operations']['items'], $machineryPosition === false ? count($navigationGroups['operations']['items']) : $machineryPosition + 1, 0, [[
+          'label' => 'Water sources', 'description' => 'Irrigation facilities and service areas', 'icon' => 'water',
+          'route' => 'water-sources.index', 'patterns' => ['water-sources.*'], 'badge' => $operationBadge,
+        ]]);
+      }
+
+      $farmerMessageAlerts = false;
+      if (Route::has('farmer-messages.index') && $user->can('viewAny', \App\Models\FarmerConversation::class) && \App\Modules\Messaging\Application\FarmerMessaging::installed()) {
+        $farmerMessageAlerts = true;
+        $farmerMessageUnread = app(\App\Modules\Messaging\Application\FarmerMessaging::class)->staffUnreadCount($user);
+        array_push($navigationGroups['operations']['items'], [
+          'label' => 'Farmer messages', 'description' => 'Chat with farmers of your LGU', 'icon' => 'messages',
+          'route' => 'farmer-messages.index', 'patterns' => ['farmer-messages.*'], 'badge' => null,
+          'count' => $farmerMessageUnread, 'countName' => 'farmer-messages', 'countLabel' => 'conversations with unread farmer messages',
+        ], [
+          'label' => 'Announcements', 'description' => 'Notices to farmers of your LGU', 'icon' => 'announcement',
+          'route' => 'lgu-announcements.index', 'patterns' => ['lgu-announcements.*'], 'badge' => null,
+        ]);
+      }
+
+      // One long list hid the last modules below the fold, so modules are grouped by purpose.
+      // Anything not named here stays in Daily work; empty groups are dropped.
+      if (! $user->isProvincialVeterinaryOffice()) {
+        $navigationItems = collect($navigationGroups['operations']['items'])->keyBy('route');
+        $navigationSections = [
+          'operations' => ['Daily work', ['dashboard', 'farmers.index', 'rice-seed-distributions.index', 'harvest-records.index', 'farmer-messages.index']],
+          'land' => ['Water & climate', ['climate-risk.index', 'water-sources.index']],
+          'services' => ['Services & assets', ['anti-rabies-vaccinations.index', 'farmers-cooperatives.index', 'machinery-inventory.index']],
+          'office_tools' => ['Office tools', ['reports.index', 'lgu-announcements.index']],
+        ];
+        $navigationSections['operations'][1] = array_merge($navigationSections['operations'][1],
+          $navigationItems->keys()->diff(collect($navigationSections)->flatMap(fn ($section) => $section[1]))->all());
+        unset($navigationGroups['operations']);
+        foreach ($navigationSections as $sectionKey => [$sectionLabel, $sectionRoutes]) {
+          $sectionItems = collect($sectionRoutes)->map(fn ($route) => $navigationItems->get($route))->filter()->values()->all();
+          if ($sectionItems !== []) {
+            $navigationGroups[$sectionKey] = ['label' => $sectionLabel, 'items' => $sectionItems];
+          }
+        }
+      }
+
       if ($user->isProvincialVeterinaryOffice()) {
         $navigationGroups['operations']['label'] = 'Veterinary Operations';
         $navigationGroups['operations']['items'] = collect(
@@ -1178,14 +1261,15 @@
         ! $user->canOverseeSystem()
         && ! $user->isProvincialVeterinaryOffice()
       ) {
-        $navigationGroups['office_tools'] = ['label' => 'Office tools', 'items' => [[
+        $navigationGroups['office_tools'] ??= ['label' => 'Office tools', 'items' => []];
+        $navigationGroups['office_tools']['items'][] = [
           'label' => 'Backup Folder',
           'description' => 'Protected files and exports',
           'icon' => 'backup',
           'route' => 'backups.index',
           'patterns' => ['backups.*'],
           'badge' => null,
-        ]]];
+        ];
       }
 
       if ($canManageUsers && Route::has('admins.index')) {
@@ -1240,6 +1324,15 @@
           'route' => 'municipality-boundaries.index',
           'patterns' => ['municipality-boundaries.*'],
           'badge' => $user->canOverseeSystem() ? 'Manage' : 'View',
+        ];
+      }
+
+      // Soil and land-suitability maps: managers only, and only once the migration has run.
+      if (Route::has('soil-reference-layers.index') && $user->can('viewAny', \App\Models\SoilReferenceLayer::class) && \App\Modules\Land\Application\SoilReferenceLayers::installed()) {
+        $navigationGroups['administration'] = $navigationGroups['administration'] ?? ['label' => 'Administration', 'items' => []];
+        $navigationGroups['administration']['items'][] = [
+          'label' => 'Soil & suitability maps', 'description' => 'BSWM soil and land-suitability layers', 'icon' => 'soil',
+          'route' => 'soil-reference-layers.index', 'patterns' => ['soil-reference-layers.*'], 'badge' => 'Manage',
         ];
       }
 
@@ -1354,6 +1447,7 @@
                         <span class="nav-copy">
                           <span class="nav-text">{{ $item['label'] }}</span>
                         </span>
+                        @if(array_key_exists('count', $item))<span class="nav-count" data-nav-count="{{ $item['countName'] ?? '' }}" aria-label="{{ (int) $item['count'] }} {{ $item['countLabel'] ?? 'new' }}" @if(empty($item['count'])) hidden @endif>{{ (int) $item['count'] > 99 ? '99+' : (int) $item['count'] }}</span>@endif
                         <span class="nav-arrow" aria-hidden="true">›</span>
                         <span class="nav-tooltip" role="tooltip">{{ $item['label'] }}</span>
                       </a>
@@ -1801,6 +1895,14 @@
     </script>
   @endauth
 
+  @auth
+    <script src="{{ asset('js/page-comforts.js') }}?v={{ @filemtime(public_path('js/page-comforts.js')) ?: 1 }}" defer></script>
+  @endauth
+  @if(! empty($farmerMessageAlerts))
+    {{-- New farmer messages: a light count check while the user is active; no message text is fetched. --}}
+    <span hidden data-farmer-message-alerts data-url="{{ route('farmer-messages.unread') }}" data-inbox="{{ route('farmer-messages.index') }}" data-count="{{ (int) ($farmerMessageUnread ?? 0) }}"></span>
+    <script src="{{ asset('js/farmer-message-alerts.js') }}?v={{ @filemtime(public_path('js/farmer-message-alerts.js')) ?: 1 }}" defer></script>
+  @endif
   @stack('scripts')
   @include('partials.form-feedback')
   @if($showOfficeAssistant)

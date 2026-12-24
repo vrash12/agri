@@ -228,3 +228,8 @@
  .fp-parcel-record header { align-items:flex-start; flex-direction:column; gap:4px; }
  .fp-header-inner form { margin-left:auto; }.fp-nav a { min-height:44px; }
 }
+
+/* Messages with the LGU office and announcements (December 7, 2026). */
+.fp-nav-count { display:inline-flex; align-items:center; justify-content:center; min-width:19px; height:19px; margin-left:6px; padding:0 5px; border-radius:999px; background:#c2410c; color:#fff; font-size:11px; font-weight:800; line-height:1; vertical-align:middle; }
+.fp-notice { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; border-color:#f3c9a8; background:#fff7ed; color:#7a2e0e; }
+.fp-notice a { color:#9a3412; font-weight:700; }

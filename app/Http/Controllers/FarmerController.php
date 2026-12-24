@@ -7,6 +7,7 @@ use App\Models\Farmer;
 use App\Models\FarmerRegistrySourceRow;
 use App\Models\Municipality;
 use App\Models\MunicipalityBoundary;
+use App\Models\MunicipalityProfile;
 use App\Models\RiceSeedDistribution;
 use App\Models\User;
 use App\Modules\Farmers\Application\FarmerCardIssuer;
@@ -399,10 +400,20 @@ class FarmerController extends Controller
             ->setErrorCorrectionLevel(new ErrorCorrectionLevelMedium)
             ->setSize(280)
             ->setMargin(12);
-        $qrDataUri = (new SvgWriter)->write($qrCode)->getDataUri();
+        // Crisp edges close the hairline gaps between modules that weaken scanning at small sizes.
+        $qrSvg = str_replace('<svg ', '<svg shape-rendering="crispEdges" ', (new SvgWriter)->write($qrCode)->getString());
+        $qrDataUri = 'data:image/svg+xml;base64,'.base64_encode($qrSvg);
 
         $cardFarmLocation = $cardLocations->forFarmer($farmer);
         $cardSignatory = $cardSignatories->forFarmer($farmer);
+        // The stored signature is served by the LGU settings route; offer it only to accounts that route accepts.
+        if (isset($cardSignatory['signature_url'])) {
+            $office = new MunicipalityProfile;
+            $office->municipality_id = $farmer->municipality_id;
+            if ($request->user()->cannot('view', $office)) {
+                unset($cardSignatory['signature_url']);
+            }
+        }
         $cardIssuer = $issuers->forFarmer($farmer);
 
         return view('farmers.id-card', compact(

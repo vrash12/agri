@@ -18,6 +18,8 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use JsonException;
+use RuntimeException;
 
 class ClimateRiskController extends Controller
 {
@@ -81,7 +83,7 @@ class ClimateRiskController extends Controller
                 'properties' => $row + ['center' => $boundary && is_numeric($boundary->centroid_lat) && is_numeric($boundary->centroid_lng)
                     ? ['lat' => $boundary->centroid_lat, 'lng' => $boundary->centroid_lng] : null]];
         });
-        $barangays = $selected ? $this->barangays->forMunicipality($selected) : null;
+        $barangays = $selected ? $this->barangayLayer($selected) : null;
         $areaKeys = array_map(fn (array $feature) => hash('sha256', mb_strtolower($feature['properties']['name'])), $barangays['features'] ?? []);
         $areaRows = $selected && $areaKeys ? $this->dashboard->assessments($request->user())->where('municipality_id', $selected->id)->whereIn('area_key', $areaKeys)->get(['barangay', 'risk_level', 'observed_on', 'valid_until']) : collect();
         $areaLevels = $areaRows->mapWithKeys(fn (ClimateRiskAssessment $row) => [mb_strtolower($row->barangay) => [
@@ -200,6 +202,18 @@ class ClimateRiskController extends Controller
             'barangayChoices' => $selected ? $this->barangays->forMunicipality($selected)['features'] : [],
             'formConfig' => ['lookupUrl' => route('climate-risk.parcels', ['municipality_id' => $selected?->id])],
         ]);
+    }
+
+    /** The barangay overlay is optional; a reference failure hides it instead of failing the whole map. */
+    private function barangayLayer(Municipality $municipality): array
+    {
+        try {
+            return $this->barangays->forMunicipality($municipality);
+        } catch (RuntimeException|JsonException $error) {
+            report($error);
+
+            return ['municipality_id' => (int) $municipality->id, 'available' => false, 'type' => 'FeatureCollection', 'features' => []];
+        }
     }
 
     private function selected(Request $request, $choices): ?Municipality

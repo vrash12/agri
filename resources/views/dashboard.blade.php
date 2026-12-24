@@ -134,6 +134,9 @@
         </span>
       </div>
       <strong class="ops-kpi-value">{{ number_format((int) ($stats['total_farmers'] ?? 0)) }}</strong>
+      @if((int) ($stats['total_farmers'] ?? 0) === 0)
+        <p class="ops-kpi-note">No farmers are registered in this area yet.@if($canManageOperations) <a href="{{ route('farmers.create') }}">Add the first farmer</a>@endif</p>
+      @endif
       <div class="ops-kpi-foot">
         <span>All registered records</span>
         <a href="{{ route('farmers.index') }}">Directory</a>
@@ -154,6 +157,9 @@
       <div class="ops-progress" role="progressbar" aria-label="Farmers with mapped parcels" aria-valuenow="{{ $mappingCoverage }}" aria-valuemin="0" aria-valuemax="100">
         <span style="width: {{ $mappingCoverage }}%"></span>
       </div>
+      @if((int) ($stats['total_farmers'] ?? 0) > 0 && (int) ($stats['mapped_farmers'] ?? 0) === 0)
+        <p class="ops-kpi-note">No parcels are mapped yet. Draw or import boundaries from the parcel map.</p>
+      @endif
       <div class="ops-kpi-foot">
         <span>{{ number_format((int) ($stats['total_farm_plots'] ?? 0)) }} plots · {{ number_format((float) ($stats['total_mapped_area'] ?? 0), 2) }} ha</span>
         <a href="{{ route('farmers.index') }}#farmersMapModule">Map parcels</a>
@@ -163,6 +169,9 @@
     <article class="ops-kpi">
       <div class="ops-kpi-top"><span class="ops-kpi-label">Assistance this month</span><span class="ops-period">{{ $localNow->format('M Y') }}</span></div>
       <strong class="ops-kpi-value">{{ number_format((int) ($stats['monthly_distribution_records'] ?? 0)) }}</strong>
+      @if((int) ($stats['monthly_distribution_records'] ?? 0) === 0)
+        <p class="ops-kpi-note">No releases are recorded for {{ $localNow->format('F') }} yet.@if($canManageOperations) <a href="{{ route('rice-seed-distributions.create') }}">Record a release</a>@endif</p>
+      @endif
       <div class="ops-kpi-foot"><span>Agriculture and fisheries releases</span><a href="{{ route('rice-seed-distributions.index', ['received_from' => $localNow->copy()->startOfMonth()->toDateString(), 'received_to' => $localNow->toDateString()]) }}">View releases</a></div>
     </article>
 
@@ -174,6 +183,11 @@
         </span>
       </div>
       <strong class="ops-kpi-value">{{ number_format((int) ($stats['available_machineries'] ?? 0)) }}</strong>
+      @if((int) ($stats['total_machineries'] ?? 0) === 0)
+        <p class="ops-kpi-note">No machinery is registered yet.@if($canManageOperations) <a href="{{ route('machinery-inventory.create') }}">Register machinery</a>@endif</p>
+      @elseif((int) ($stats['available_machineries'] ?? 0) === 0)
+        <p class="ops-kpi-note">None of the {{ number_format((int) $stats['total_machineries']) }} registered assets is marked available right now.</p>
+      @endif
       <div class="ops-kpi-foot">
         <span>{{ number_format((int) ($stats['total_machineries'] ?? 0)) }} total assets</span>
         <a href="{{ route('machinery-inventory.index', ['availability_status' => 'available']) }}">Open inventory</a>

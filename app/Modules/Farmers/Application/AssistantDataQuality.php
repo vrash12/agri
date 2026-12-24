@@ -23,6 +23,8 @@ final class AssistantDataQuality
     public static function matches(string $text): bool
     {
         return (bool) preg_match('/\b(?:data\s+quality|quality\s+checks?|registry\s+health|record\s+completeness)\b/iu', $text)
+            // "Which records need cleanup?" asks for the same registry review.
+            || (bool) preg_match('/\b(?:records?|data|registry|farmer\s+(?:records?|profiles?))\s+(?:that\s+)?(?:needs?|requires?)\s+(?:cleanup|clean[- ]up|cleaning|fixing|correction|completing)\b|\bincomplete\s+(?:farmer\s+)?(?:records|profiles)\b/iu', $text)
             || ((bool) preg_match('/\bwhat\s+(?:needs|needs\s+to)\s+attention\b/iu', $text)
                 && (bool) preg_match('/\b(?:registry|records?|farmers?|parcels?|plots?|mapping|data|ffrs|locations?)\b/iu', $text));
     }

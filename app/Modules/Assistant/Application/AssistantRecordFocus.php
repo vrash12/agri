@@ -98,12 +98,15 @@ final class AssistantRecordFocus
     /** @return array{task:string,focus:string|null,remainder:string}|null */
     private function registry(string $text): ?array
     {
-        if (! preg_match('/\b(?:farmers?|magsasaka|profiles?)\b/iu', $text)) {
+        $gap = '(?:without|with\s+no|(?:have|has|had)\s+no|(?:do|does)\s+not\s+have|don[’\']?t\s+have|doesn[’\']?t\s+have|no|missing|lacking|walang|wala\s+pang)';
+        // A bare registry-gap phrase ("Missing FFRS") names the same farmer count.
+        $bareGap = preg_match('/^(?:(?:show|count|how\s+many)\s+)?'.$gap.'\s+(?:ffrs(?:\s+(?:numbers?|references?))?|farm\s+locations?)$/iu', $text);
+        if (! $bareGap && ! preg_match('/\b(?:farmers?|magsasaka|profiles?)\b/iu', $text)) {
             return null;
         }
-        $gap = '(?:without|with\s+no|(?:have|has|had)\s+no|(?:do|does)\s+not\s+have|don[’\']?t\s+have|doesn[’\']?t\s+have|no|missing|lacking|walang|wala\s+pang)';
         $patterns = [
-            'unmapped' => '/\bunmapped\b|\b'.$gap.'\s+(?:(?:a|an|any|saved|mapped|plotted|drawn|land|farm|na)\s+)*(?:parcels?|plots?|lupa|mapa|boundar(?:y|ies))\b|\bnot\s+(?:yet\s+)?mapped\b/iu',
+            // "A mapped farm" is a saved parcel; "farm location" stays its own gap.
+            'unmapped' => '/\bunmapped\b|\b'.$gap.'\s+(?:(?:a|an|any|saved|mapped|plotted|drawn|land|farm|na)\s+)*(?:parcels?|plots?|lupa|mapa|boundar(?:y|ies)|(?<=mapped\s)farms?)\b|\bnot\s+(?:yet\s+)?mapped\b/iu',
             'missing-ffrs' => '/\b'.$gap.'\s+(?:(?:a|an|any|saved|recorded|na)\s+)*ffrs(?:\s+(?:numbers?|no\.?|references?|ids?))?\b/iu',
             'missing-location' => '/\b'.$gap.'\s+(?:(?:a|an|any|saved|recorded|na)\s+)*(?:farm\s+)?locations?\b/iu',
         ];

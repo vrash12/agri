@@ -166,7 +166,7 @@ test('cooldown follows elapsed time, restores controls without retrying and canc
   cooldown.start(30);cooldown.stop();assert.equal(callback,null);assert.equal(cooldown.remaining(),0);assert.equal(cancelled,1);
 });
 
-function satellitePage(fetcher) {
+function satellitePage(fetcher,saved) {
   const elements=new Map(),events=new Map(),timers=new Map();let clock=0,timerId=0;
   class Element {
     constructor(){this.value='';this.disabled=false;this.style={};this.dataset={};this.children=[];this.events={};this.attributes={};this.classList={toggle(){}};}
@@ -175,20 +175,20 @@ function satellitePage(fetcher) {
     querySelector(){return {value:'synthetic-token'};} focus(){this.focused=true;}
   }
   const byId=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
-  byId('satelliteConfig').textContent=JSON.stringify({geometry:null,bounds:null,imageUrl:'/image',indexes:scripts.definitions});
+  byId('satelliteConfig').textContent=JSON.stringify({geometry:null,bounds:null,imageUrl:'/image',indexes:scripts.definitions,...saved});
   byId('satelliteIndex').value='ndvi';
   byId('satelliteForm').action='/observations';byId('satelliteFrom').value=period.from;byId('satelliteTo').value=period.to;byId('satelliteCloud').value='60';byId('satelliteLayer').value='ndvi';
   byId('satelliteTo').max='2026-08-03';
   byId('satelliteTo').dataset.recentEnd='2026-08-02';
   class MockDate extends Date {static now(){return clock;}}
-  const browserWindow={fetch:fetcher,location:{href:'https://example.test/parcel'},addEventListener:(name,callback)=>events.set(name,callback)};
+  const updates=[];const browserWindow={ParcelSatelliteTimeline:{normalizePoints:list=>list,mount:(host,options)=>{updates.push(options.points);return {update:points=>updates.push(points),stop(){}};}},fetch:fetcher,location:{href:'https://example.test/parcel'},addEventListener:(name,callback)=>events.set(name,callback)};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../public/js/parcel-satellite.js'),'utf8'),{
     document:{getElementById:byId,createElement:()=>new Element(),createElementNS:()=>new Element()},
     window:browserWindow,
     Option:class{constructor(text,value){this.text=text;this.value=value;}},Date:MockDate,URL,URLSearchParams,AbortController,
     setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id)
   });
-  return {byId,events,timers,window:browserWindow,advance:ms=>{clock+=ms;const pending=[...timers.entries()];for(const [id,fn] of pending){if(timers.has(id)){timers.delete(id);fn();}}},submit:()=>byId('satelliteForm').events.submit({preventDefault(){}})};
+  return {byId,updates,events,timers,window:browserWindow,advance:ms=>{clock+=ms;const pending=[...timers.entries()];for(const [id,fn] of pending){if(timers.has(id)){timers.delete(id);fn();}}},submit:()=>byId('satelliteForm').events.submit({preventDefault(){}})};
 }
 
 test('the initial satellite screen has no empty result, image controls or history and starts no search', () => {
@@ -226,6 +226,18 @@ test('a returned period reveals its result and date controls; switching checks h
   assert.equal(page.byId('satelliteMapControls').hidden, true);
   assert.equal(page.byId('satelliteHistoryPanel').hidden, true);
   assert.equal(calls, 2, 'Changing checks never starts provider work');
+});
+
+test('a search with another cloud filter starts a new saved series instead of mixing them', async () => {
+  const fetcher = async url => url === '/observations'
+    ? { ok: true, json: async () => ({ observations: [row] }) }
+    : { ok: false, status: 502, headers: { get: () => null }, json: async () => ({}) };
+  const history = { savedHistory: { ndvi: [{ date: '2026-07-20', mean: 0.4, valid_pixels: 30 }] } };
+  for (const [limit, dates] of [[40, ['2026-08-01']], [60, ['2026-07-20', '2026-08-01']]]) {
+    const page = satellitePage(fetcher, { ...history, savedCloudLimits: { ndvi: limit } });
+    await page.submit(); await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(Array.from(page.updates.at(-1), item => item.date), dates, 'saved at ' + limit + '%');
+  }
 });
 
 test('an empty search explains what to try without exposing a zero score or unusable controls', async () => {

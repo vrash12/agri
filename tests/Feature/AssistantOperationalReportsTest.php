@@ -192,7 +192,7 @@ class AssistantOperationalReportsTest extends TestCase
             $this->assertSame('Own LGU', $report['evidence']['scope']);
             $this->assertNotEmpty($report['evidence']['period']);
             $this->assertNotEmpty($report['evidence']['sources']);
-            $this->assertLessThanOrEqual(8, count($report['evidence']['sources']));
+            $this->assertLessThanOrEqual(12, count($report['evidence']['sources']));
             $this->assertLessThanOrEqual(6, count($report['evidence']['limitations']));
             foreach ($report['evidence']['sources'] as $source) {
                 $this->assertSame(parse_url(config('app.url'), PHP_URL_HOST), parse_url($source['url'], PHP_URL_HOST));
@@ -229,7 +229,7 @@ class AssistantOperationalReportsTest extends TestCase
         $report = $this->read('summary');
         $this->assertStringNotContainsString('999', $report['answer']);
         $this->assertLessThan(2000, mb_strlen($report['answer']));
-        $this->assertCount(8, $report['evidence']['sources']);
+        $this->assertCount(11, $report['evidence']['sources']);
         $assistance = $this->read('assistance');
         $this->assertStringContainsString('first 10 quantity groups', $assistance['answer']);
         $this->assertSame(10, preg_match_all('/^\d+\. /m', $assistance['answer']));

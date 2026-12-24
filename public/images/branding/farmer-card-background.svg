@@ -1,66 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1011" height="638" viewBox="0 0 1011 638">
+  <!-- One quiet field scene for both card sides. Shapes stay light and low so dark text reads without boxes. -->
   <defs>
     <linearGradient id="sky" x2="0" y2="1">
-      <stop stop-color="#e9f0cc"/>
-      <stop offset=".48" stop-color="#c8dfa4"/>
-      <stop offset="1" stop-color="#d8e5bd"/>
+      <stop stop-color="#fbfaec"/>
+      <stop offset=".5" stop-color="#f1f5dd"/>
+      <stop offset="1" stop-color="#dde9c0"/>
     </linearGradient>
-    <linearGradient id="hill" x2="0" y2="1">
-      <stop stop-color="#5c9564"/>
-      <stop offset="1" stop-color="#2d6746"/>
-    </linearGradient>
-    <linearGradient id="field" x2="0" y2="1">
-      <stop stop-color="#8fbd58"/>
-      <stop offset="1" stop-color="#3b814c"/>
-    </linearGradient>
-    <linearGradient id="fieldLight" x2="0" y2="1">
-      <stop stop-color="#c3d86a"/>
-      <stop offset="1" stop-color="#6ba34b"/>
-    </linearGradient>
-    <pattern id="rows" width="30" height="16" patternUnits="userSpaceOnUse" patternTransform="skewX(-28)">
-      <path d="M0 3h30M0 11h30" fill="none" stroke="#d8e77e" stroke-opacity=".56" stroke-width="3"/>
-    </pattern>
-    <pattern id="rowsDark" width="34" height="18" patternUnits="userSpaceOnUse" patternTransform="skewX(-28)">
-      <path d="M0 4h34M0 13h34" fill="none" stroke="#b8d365" stroke-opacity=".4" stroke-width="2.5"/>
-    </pattern>
-    <linearGradient id="reading-light" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f4f2d8" stop-opacity=".64"/>
-      <stop offset=".3" stop-color="#f4f2d8" stop-opacity=".57"/>
-      <stop offset=".78" stop-color="#f4f2d8" stop-opacity=".57"/>
-      <stop offset="1" stop-color="#f4f2d8" stop-opacity=".8"/>
-    </linearGradient>
+    <linearGradient id="far" x2="0" y2="1"><stop stop-color="#bcd5a4"/><stop offset="1" stop-color="#d8e6bd"/></linearGradient>
+    <linearGradient id="mid" x2="0" y2="1"><stop stop-color="#a5c98a"/><stop offset="1" stop-color="#cbdfa6"/></linearGradient>
+    <linearGradient id="near" x2="0" y2="1"><stop stop-color="#93bf74"/><stop offset="1" stop-color="#b7d490"/></linearGradient>
+    <radialGradient id="sun"><stop stop-color="#f7d975" stop-opacity=".6"/><stop offset=".55" stop-color="#f7d975" stop-opacity=".34"/><stop offset="1" stop-color="#f7d975" stop-opacity="0"/></radialGradient>
+    <clipPath id="nearField"><path d="M0 500c170-40 330-22 480 10 320 18 360-10 531-46v174H0Z"/></clipPath>
   </defs>
 
   <rect width="1011" height="638" fill="url(#sky)"/>
-  <circle cx="864" cy="112" r="54" fill="#f5c943" fill-opacity=".78"/>
-  <circle cx="864" cy="112" r="72" fill="none" stroke="#f5c943" stroke-opacity=".24" stroke-width="12"/>
+  <circle cx="768" cy="300" r="150" fill="url(#sun)"/>
 
-  <g transform="translate(0 -280) scale(1 1.45)">
-  <path d="M0 309C112 230 193 245 284 291c95 48 153 40 238-21 80-57 152-62 234-4 80 56 143 57 255-13v172H0Z" fill="#8eb66c"/>
-  <path d="M0 348c127-87 224-55 321 4 96 59 162 32 252-32 102-72 169-57 249 7 66 53 118 63 189 19v151H0Z" fill="url(#hill)"/>
-
-  <path d="M0 395c156-63 271-7 373 42 104 50 187 29 286-37 103-68 188-60 352 18v220H0Z" fill="url(#field)"/>
-  <path d="M0 438c147-38 254 6 373 58 109 47 197 41 301-25 109-69 207-42 337 37v130H0Z" fill="url(#fieldLight)"/>
-  <path d="M0 474c136-30 261 25 370 67 107 41 208 22 319-40 113-63 205-28 322 44v93H0Z" fill="#4b9550"/>
-
-  <path d="M0 395c156-63 271-7 373 42 104 50 187 29 286-37 103-68 188-60 352 18" fill="none" stroke="#d5e779" stroke-width="7" stroke-opacity=".72"/>
-  <path d="M0 438c147-38 254 6 373 58 109 47 197 41 301-25 109-69 207-42 337 37" fill="none" stroke="#2f7549" stroke-width="6" stroke-opacity=".66"/>
-  <path d="M0 474c136-30 261 25 370 67 107 41 208 22 319-40 113-63 205-28 322 44" fill="none" stroke="#c5da70" stroke-width="6" stroke-opacity=".64"/>
-  <path d="M0 395h1011v243H0Z" fill="url(#rows)" opacity=".5"/>
-  <path d="M0 474h1011v164H0Z" fill="url(#rowsDark)" opacity=".55"/>
-
-  <g fill="#236344" opacity=".9">
-    <path d="M82 415c-10-31 6-56 19-73 2 28 13 48 4 73Z"/>
-    <path d="M98 415c3-31 25-47 42-57-10 28-9 47-29 57Z"/>
-    <path d="M919 414c-7-29 8-51 21-67 0 25 12 43 4 67Z"/>
-    <path d="M934 414c5-28 25-42 42-51-10 25-9 41-28 51Z"/>
+  <!-- Two mirrored families of engraved lines cross into lens-shaped cells. Decoration, not a security feature. -->
+  <g fill="none" stroke="#4c8a5c" stroke-opacity=".16" stroke-width="1.5">
+    <g id="waves">
+      <path id="wave" d="M-20 150c170-62 330 54 520 4s350-72 540 6"/>
+      <use href="#wave" y="13"/><use href="#wave" y="26"/><use href="#wave" y="39"/><use href="#wave" y="52"/><use href="#wave" y="65"/>
+      <use href="#wave" y="78"/><use href="#wave" y="91"/><use href="#wave" y="104"/><use href="#wave" y="117"/><use href="#wave" y="130"/>
+    </g>
+    <use href="#waves" transform="matrix(-1 0 0 1 1011 0)"/>
   </g>
 
-  <g fill="none" stroke="#236344" stroke-opacity=".34" stroke-width="2">
-    <path d="M60 526c91-14 154-3 237 25M41 552c112-17 182-4 278 29M704 515c94-13 176 3 260 29M669 548c117-14 205 1 302 32"/>
-  </g>
+  <path d="M0 384c120-54 214-64 322-34s204 52 322 12 222-62 367-10v286H0Z" fill="url(#far)" fill-opacity=".5"/>
+  <path d="M0 440c150-46 272-38 402-6s262 46 390 2 150-48 219-34v236H0Z" fill="url(#mid)" fill-opacity=".5"/>
+  <path d="M0 500c170-40 330-22 480 10 320 18 360-10 531-46v174H0Z" fill="url(#near)" fill-opacity=".62"/>
 
+  <!-- Planted rows meeting at the horizon. -->
+  <g clip-path="url(#nearField)" fill="none" stroke="#fbfaec" stroke-opacity=".38" stroke-width="3">
+    <path d="M600 470-420 638M600 470-250 638M600 470-90 638M600 470 60 638M600 470 200 638M600 470 330 638M600 470 455 638M600 470 575 638M600 470 700 638M600 470 830 638M600 470 970 638M600 470l520 168M600 470l700 168"/>
   </g>
-  <rect width="1011" height="638" fill="url(#reading-light)"/>
-  <rect width="1011" height="638" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="4"/>
 </svg>

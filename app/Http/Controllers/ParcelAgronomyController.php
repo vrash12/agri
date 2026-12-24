@@ -20,6 +20,8 @@ use Illuminate\Validation\Rule;
 
 class ParcelAgronomyController extends Controller
 {
+    private const MAP_BRIEFING_MAX_BYTES = 32768;
+
     public function __construct(private ParcelFieldAssessments $fields, private ParcelBriefing $briefings) {}
 
     public function show(Request $request, FarmPlot $plot, ParcelSuitability $suitabilityEngine, ParcelCropAdvice $advice)
@@ -61,29 +63,77 @@ class ParcelAgronomyController extends Controller
             ->with('success', 'Field check saved. The parcel guidance now uses your latest observation.');
     }
 
+    /** Saved-evidence map summary. Opening it never requests AI, weather or satellite data. */
+    public function briefing(Request $request, FarmPlot $plot, ParcelCropAdvice $advice): JsonResponse
+    {
+        $this->authorize('view', $plot);
+        abort_unless($plot->farmer, 404);
+        [$year, $season] = $this->period($request);
+        $briefing = $this->briefings->compose($plot, $request->user(), $year, $season,
+            $this->briefings->evidence($plot, $request->user(), $year, $season));
+        $configured = $advice->available($request->user());
+        $hasCrop = ($briefing['categories']['crop'] ?? 'not_recorded') !== 'not_recorded';
+        $currentYear = $year === LocalTime::now()->year;
+        $period = ['year' => $year, 'season' => $season];
+        // The map receives only presentation evidence. Raw models, field notes,
+        // ownership/geometry fingerprints and provider categories stay server-side.
+        $response = response()->json([
+            'headline' => $briefing['headline'], 'context' => $briefing['context'],
+            'items' => array_map(fn (array $item): array => array_intersect_key($item,
+                array_flip(['key', 'title', 'status', 'scope', 'text', 'lines'])), $briefing['items']),
+            'next_step' => array_intersect_key($briefing['next_step'], array_flip(['title', 'text', 'source'])),
+            'unavailable' => $briefing['unavailable'],
+            'limits' => $briefing['limits'].' Crop and field checks use the selected year and season. Harvest history retains each record’s own period; satellite and municipality weather use their latest saved evidence and its own dates, not the selected crop period.',
+            'period' => $period, 'checked_at' => now('UTC')->toIso8601String(),
+            'advice' => [
+                'available' => $configured && $hasCrop && $currentYear,
+                'reason' => ! $configured ? 'AI crop advice is not available for this account or office.'
+                    : (! $hasCrop ? 'Record this season’s crop, or a current field check, before asking for crop advice.'
+                        : (! $currentYear ? 'Choose the current crop year for AI advice on the map. Other years’ crops may not match the latest saved field, weather and satellite conditions.' : null)),
+                'url' => route('farm-plots.agronomy.advice', $plot),
+                'disclosure' => 'Optional AI advice sends only crop, season, growth stage, field condition, water supply, satellite trend and municipality-level rainfall categories. No names, IDs, places, coordinates or notes leave AgriLGU.',
+            ],
+            'links' => [
+                ['label' => 'Crop guidance and field checks', 'url' => route('farm-plots.agronomy.show', ['plot' => $plot->id] + $period)],
+                ['label' => 'Review saved satellite checks', 'url' => route('farm-plots.satellite.show', $plot)],
+            ],
+        ])->header('Cache-Control', 'private, no-store');
+        // Fail explicitly instead of silently removing evidence from a large reply.
+        abort_if(strlen($response->getContent()) > self::MAP_BRIEFING_MAX_BYTES, 503,
+            'This parcel summary is too large for the map panel. Open Crop guidance and field checks to review it.');
+
+        return $response;
+    }
+
     /** Explicit, read-only provider request. Categories are rebuilt server-side from saved evidence. */
     public function advice(Request $request, FarmPlot $plot, ParcelCropAdvice $advice): JsonResponse
     {
         $this->authorize('view', $plot);
         abort_unless($plot->farmer, 404);
+        $data = $request->validate(['purpose' => ['sometimes', 'required', 'string', Rule::in(array_keys(ParcelCropAdvice::PURPOSES))]]);
+        $purpose = $data['purpose'] ?? 'crop_care';
         [$year, $season] = $this->period($request);
+        if ($purpose !== 'crop_care' && $year !== LocalTime::now()->year) {
+            return response()->json(['message' => 'Choose the current crop year for this AI task. Earlier or future crops may not match the latest saved satellite and weather evidence.'], 422)
+                ->header('Cache-Control', 'private, no-store');
+        }
         $started = hrtime(true);
         try {
             $briefing = $this->briefings->compose($plot, $request->user(), $year, $season,
                 $this->briefings->evidence($plot, $request->user(), $year, $season));
-            $result = $advice->advise($request->user(), $briefing['categories']);
+            $result = $advice->advise($request->user(), $briefing['categories'], $purpose);
         } catch (AssistantUnavailable $exception) {
             return response()->json(['message' => $exception->getMessage()], $exception->status)->header('Cache-Control', 'private, no-store');
         }
         AuditTrail::record('viewed', 'Office Assistant', 'Requested general AI crop advice for a parcel.', [
             'auditable' => $plot, 'municipality_id' => (int) $plot->farmer->municipality_id,
-            'metadata' => ['task' => 'crop_advice', 'delivery' => $result['delivery'],
+            'metadata' => ['task' => 'crop_advice', 'purpose' => $purpose, 'delivery' => $result['delivery'],
                 'provider_input_count' => $result['input_tokens'], 'provider_output_count' => $result['output_tokens'],
                 'retrieved_passages' => $result['retrieved_passages'], 'cited_passages' => count($result['sources']),
                 'latency_ms' => (int) round((hrtime(true) - $started) / 1000000)],
         ]);
 
-        return response()->json(['answer' => $result['answer'], 'sources' => $result['sources'], 'delivery' => $result['delivery']])
+        return response()->json(['answer' => $result['answer'], 'sources' => $result['sources'], 'delivery' => $result['delivery'], 'purpose' => $purpose])
             ->header('Cache-Control', 'private, no-store');
     }
 

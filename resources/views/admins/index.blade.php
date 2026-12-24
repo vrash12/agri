@@ -400,4 +400,17 @@
   @media(max-width:480px){.user-stat-grid{grid-template-columns:1fr;}}
 </style>
   @include('admins.partials.styles')
+  {{-- After the shared account styles: phones show one card per account instead of a cut-off table. --}}
+<style>
+  @media(max-width:760px){
+    .user-table,.user-table tbody{display:block;width:100%;min-width:0!important}
+    .user-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .user-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;border-bottom:1px solid var(--ui-border)}
+    .user-table tbody td{display:block;min-width:0;padding:0!important;border:0!important;text-align:left!important;overflow-wrap:anywhere}
+    .user-table tbody td:first-child,.user-table tbody td[data-label="Actions"],.user-table tbody td[colspan]{grid-column:1/-1}
+    .user-table tbody td[data-label]:not(:first-child,[data-label="Actions"])::before{content:attr(data-label);display:block;margin-bottom:4px;color:var(--ui-text-muted);font-size:12px;font-weight:500}
+    .user-table .user-row-actions{justify-content:flex-start}
+    .user-table .user-row-btn{min-height:44px}
+  }
+</style>
 @endpush

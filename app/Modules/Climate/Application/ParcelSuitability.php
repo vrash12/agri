@@ -8,11 +8,37 @@ use Carbon\CarbonImmutable;
 /** A transparent comparison with broad crop references, not a planting prescription. */
 final class ParcelSuitability
 {
+    /** Crops with a reviewed reference profile in config/agronomy.php. */
+    public const CROPS = ['rice', 'corn', 'mungbean'];
+
+    /** Recorded slopes below this percentage match the broad surface-irrigation reference. */
+    public const GENTLE_SLOPE_PERCENT = 2;
+
+    /** Longest growing-period climate record accepted, in days. */
+    public const MAXIMUM_CLIMATE_PERIOD_DAYS = 366;
+
+    public const SLOPE_SOURCE = 'https://www.fao.org/4/w4347e/w4347e08.htm';
+
+    public const WATER_SOURCE = 'https://www.fao.org/4/s2022e/s2022e07.htm';
+
+    public const RICE_SOIL_SOURCE = 'https://www.fao.org/4/s8684e/s8684e03.htm';
+
+    public const STATUSES = [
+        'potentially_suitable' => ['label' => 'Reference conditions matched',
+            'summary' => 'The recorded factors match this basic crop screen. Ask the agriculture office to confirm the variety and field management before planting.'],
+        'review_needed' => ['label' => 'Review these conditions',
+            'summary' => 'Some recorded conditions need an agriculture officer’s review. The crop may still work with suitable management.'],
+        'insufficient_evidence' => ['label' => 'More evidence needed',
+            'summary' => 'Add or refresh the missing evidence before judging this parcel. Any known concerns remain listed below.'],
+    ];
+
+    public const LIMITS = 'Basic screening only. Soil depth, salinity, fertility, flooding, cultivar and irrigation design still need local review. Broad references are not a yield forecast or an official land-suitability classification.';
+
     public function evaluate(array $assessment): array
     {
         $crop = is_string($assessment['crop'] ?? null) ? $assessment['crop'] : '';
         $profile = config('agronomy.profiles.'.$crop);
-        $supported = in_array($crop, ['rice', 'corn', 'mungbean'], true) && is_array($profile);
+        $supported = in_array($crop, self::CROPS, true) && is_array($profile);
         $current = ($assessment['context_current'] ?? true) === true
             && self::freshDate($assessment['observed_on'] ?? null, 'assessment') !== null;
         $soil = $current && $this->group($assessment, 'soil');
@@ -45,10 +71,10 @@ final class ParcelSuitability
 
         $slope = self::number($assessment['slope_percent'] ?? null, 0, 100);
         $factors[] = $this->factor('slope_percent', 'Slope and irrigation layout', $terrain && $supported ? $slope : null,
-            $slope !== null && $slope < 2, '%', $slope !== null && $slope < 2
+            $slope !== null && $slope < self::GENTLE_SLOPE_PERCENT, '%', $slope !== null && $slope < self::GENTLE_SLOPE_PERCENT
                 ? 'Gentle terrain matches the broad surface-irrigation reference. Confirm field leveling and drainage.'
                 : 'Review terraces, runoff and the irrigation layout. This slope does not by itself rule out the crop.',
-            $assessment, 'terrain', 'https://www.fao.org/4/w4347e/w4347e08.htm');
+            $assessment, 'terrain', self::SLOPE_SOURCE);
 
         $temperature = self::number($assessment['growing_temperature_c'] ?? null, -50, 60);
         $factors[] = $this->range('growing_temperature_c', 'Growing-period temperature', $climate && $supported ? $temperature : null,
@@ -59,7 +85,7 @@ final class ParcelSuitability
             $availability === 'reliable', '', $availability === 'reliable'
                 ? 'A recent field record reports a reliable supply. Confirm that its timing, quantity and quality meet this crop’s needs.'
                 : 'Confirm usable rain, stored soil moisture or irrigation before planting. A seasonal rain total alone cannot confirm supply.',
-            $assessment, 'water', 'https://www.fao.org/4/s2022e/s2022e07.htm');
+            $assessment, 'water', self::WATER_SOURCE);
 
         $missing = array_column(array_filter($factors, fn (array $factor) => $factor['status'] === 'missing'), 'label');
         $review = array_column(array_filter($factors, fn (array $factor) => $factor['status'] === 'review'), 'label');
@@ -75,16 +101,8 @@ final class ParcelSuitability
 
         return [
             'status' => $status,
-            'label' => match ($status) {
-                'potentially_suitable' => 'Reference conditions matched',
-                'review_needed' => 'Review these conditions',
-                default => 'More evidence needed',
-            },
-            'summary' => match ($status) {
-                'potentially_suitable' => 'The recorded factors match this basic crop screen. Ask the agriculture office to confirm the variety and field management before planting.',
-                'review_needed' => 'Some recorded conditions need an agriculture officer’s review. The crop may still work with suitable management.',
-                default => 'Add or refresh the missing evidence before judging this parcel. Any known concerns remain listed below.',
-            },
+            'label' => self::STATUSES[$status]['label'],
+            'summary' => self::STATUSES[$status]['summary'],
             'crop' => $supported ? $crop : null, 'crop_label' => $supported ? $profile['label'] : 'Crop not selected',
             'profile_version' => config('agronomy.profile_version'), 'factors' => $factors,
             'missing' => array_values($missing), 'review' => array_values($review),
@@ -95,11 +113,11 @@ final class ParcelSuitability
                     : 'Recorded rain for this period. Rainfall timing, runoff and irrigation must be checked separately; this total does not prove enough water.'],
             'sources' => $supported ? [
                 ['label' => 'FAO Ecocrop: '.$profile['label'], 'url' => $source],
-                ['label' => 'FAO surface-irrigation terrain reference', 'url' => 'https://www.fao.org/4/w4347e/w4347e08.htm'],
-                ['label' => 'FAO crop water needs', 'url' => 'https://www.fao.org/4/s2022e/s2022e07.htm'],
-                ['label' => 'FAO lowland rice soil and basin irrigation', 'url' => 'https://www.fao.org/4/s8684e/s8684e03.htm'],
+                ['label' => 'FAO surface-irrigation terrain reference', 'url' => self::SLOPE_SOURCE],
+                ['label' => 'FAO crop water needs', 'url' => self::WATER_SOURCE],
+                ['label' => 'FAO lowland rice soil and basin irrigation', 'url' => self::RICE_SOIL_SOURCE],
             ] : [],
-            'limits' => 'Basic screening only. Soil depth, salinity, fertility, flooding, cultivar and irrigation design still need local review. Broad references are not a yield forecast or an official land-suitability classification.',
+            'limits' => self::LIMITS,
         ];
     }
 
@@ -154,7 +172,7 @@ final class ParcelSuitability
         return is_string($assessment['climate_source'] ?? null) && trim($assessment['climate_source']) !== ''
             && $start && $end && $start->lte($end) && $end->toDateString() <= $assessment['observed_on']
             && $start->diffInDays($end) + 1 >= (int) config('agronomy.minimum_climate_period_days', 30)
-            && $start->diffInDays($end) + 1 <= 366;
+            && $start->diffInDays($end) + 1 <= self::MAXIMUM_CLIMATE_PERIOD_DAYS;
     }
 
     private function range(string $key, string $label, ?float $value, array $range, string $unit, array $assessment, string $group, ?string $source): array

@@ -61,6 +61,36 @@ class ParcelMapQuestionTest extends TestCase
         $this->assertCount(2, $this->ask('corn parcels with no harvest this wet season')->assertOk()->json('notes'));
     }
 
+    public function test_corrupt_harvest_links_cannot_hide_parcels_needing_harvest_review(): void
+    {
+        $this->season(1, 1, 'corn', 2026, 'wet');
+        $this->season(2, 1, 'corn', 2026, 'wet');
+        $firstSeason = DB::table('parcel_crop_seasons')->where('farm_plot_id', 1)->value('id');
+        $secondSeason = DB::table('parcel_crop_seasons')->where('farm_plot_id', 2)->value('id');
+        foreach ([
+            ['municipality_id' => 2, 'farmer_id' => 2, 'farm_plot_id' => 1],
+            ['municipality_id' => 1, 'farmer_id' => 3, 'farm_plot_id' => 1],
+            ['municipality_id' => 2, 'farmer_id' => 1, 'parcel_crop_season_id' => $firstSeason],
+            ['municipality_id' => 1, 'farmer_id' => 3, 'parcel_crop_season_id' => $firstSeason],
+            ['municipality_id' => 1, 'farmer_id' => 1, 'farm_plot_id' => 1, 'parcel_crop_season_id' => $secondSeason],
+        ] as $links) {
+            DB::table('harvest_records')->insert($links + ['commodity' => 'corn', 'season' => 'wet', 'harvest_year' => 2026]);
+        }
+        $this->ask('corn parcels with no harvest this wet season')->assertOk()->assertJsonPath('counts.matched', 2);
+        $this->getJson($this->matchUrl(['filter' => 'no_harvest', 'crop' => 'corn', 'year' => 2026, 'season' => 'wet', 'plot_ids' => [1, 2]]))
+            ->assertOk()->assertJsonPath('matches', [1, 2]);
+        $this->getJson($this->priorityUrl([1, 2]))->assertOk()->assertJsonPath('counts.no_harvest', 2);
+
+        // Both valid legacy plot links and valid season-only links still count.
+        DB::table('harvest_records')->insert(['municipality_id' => 1, 'farmer_id' => 1, 'farm_plot_id' => 1,
+            'commodity' => 'corn', 'season' => 'wet', 'harvest_year' => 2026]);
+        DB::table('harvest_records')->insert(['municipality_id' => 1, 'farmer_id' => 1, 'parcel_crop_season_id' => $secondSeason,
+            'commodity' => 'corn', 'season' => 'wet', 'harvest_year' => 2026]);
+        $this->ask('corn parcels with no harvest this wet season')->assertOk()->assertJsonPath('counts.matched', 0);
+        $this->getJson($this->priorityUrl([1, 2]))->assertOk()->assertJsonPath('counts.no_harvest', 0);
+        Http::assertNothingSent();
+    }
+
     public function test_crop_question_uses_the_existing_crop_filter_with_the_stated_period(): void
     {
         $this->season(1, 1, 'rice', 2026, 'dry');

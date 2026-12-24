@@ -9,17 +9,41 @@ use Throwable;
 /** Transparent field-inspection prompts from dated evidence, never official drought levels. */
 final class ClimateAutomaticMonitor
 {
+    /** Daily forecast values required for the heat and forecast-rain prompts. */
+    public const FORECAST_DAYS = 7;
+
+    /** Complete daily rainfall estimates required in the recent-rain window. */
+    public const RAINFALL_PERIOD_DAYS = 30;
+
+    /** The recent-rain window must end within this many days before today. */
+    public const RAINFALL_LATEST_END_DAYS = 21;
+
+    /** Complete reference years required before a rainfall-deficit prompt can appear. */
+    public const MINIMUM_BASELINE_YEARS = 3;
+
+    /** A reading fetched longer ago than this many hours is treated as older evidence. */
+    public const MAX_AGE_HOURS = ['open_meteo' => 12, 'chirps' => 48];
+
+    /** @return array{temperature: float, forecast_rain: float, rainfall_deficit: float} */
+    public static function thresholds(): array
+    {
+        return ['temperature' => (float) config('climate.monitoring.high_temperature_c', 35),
+            'forecast_rain' => (float) config('climate.monitoring.low_forecast_rain_mm', 10),
+            'rainfall_deficit' => (float) config('climate.monitoring.rainfall_deficit_percent', 30)];
+    }
+
     public function summarize(array $evidence): array
     {
         $weather = $this->source($evidence['open_meteo'] ?? null, 'open_meteo');
         $rainfall = $this->source($evidence['chirps'] ?? null, 'chirps');
+        $thresholds = self::thresholds();
         $signals = [];
         if ($weather['usable']) {
             $row = $weather['reading'];
             $temperature = $row['metadata']['temperature_max_c'] ?? null;
-            $hot = (float) config('climate.monitoring.high_temperature_c', 35);
-            $dry = (float) config('climate.monitoring.low_forecast_rain_mm', 10);
-            if ($this->number($temperature) && (int) ($row['metadata']['temperature_days'] ?? 0) === 7 && $temperature >= $hot) {
+            $hot = $thresholds['temperature'];
+            $dry = $thresholds['forecast_rain'];
+            if ($this->number($temperature) && (int) ($row['metadata']['temperature_days'] ?? 0) === self::FORECAST_DAYS && $temperature >= $hot) {
                 $signals[] = ['title' => 'Hot weather ahead',
                     'detail' => 'Forecast high: '.number_format($temperature, 1).'°C. Check water supply and field conditions.',
                     'source' => 'Open-Meteo forecast', 'date' => $this->date($row['period_end'])];
@@ -35,10 +59,10 @@ final class ClimateAutomaticMonitor
             $baseline = $row['baseline_value'] ?? null;
             $years = (int) ($row['metadata']['baseline_years'] ?? 0);
             $requested = (int) ($row['metadata']['baseline_years_requested'] ?? 0);
-            if ($this->number($baseline) && $baseline > 0 && $requested >= 3 && $years === $requested) {
+            if ($this->number($baseline) && $baseline > 0 && $requested >= self::MINIMUM_BASELINE_YEARS && $years === $requested) {
                 // Recompute from complete totals rather than trusting a supplied percentage.
                 $percent = 100 * (($row['value'] - $baseline) / $baseline);
-                if ($percent <= -(float) config('climate.monitoring.rainfall_deficit_percent', 30)) {
+                if ($percent <= -$thresholds['rainfall_deficit']) {
                     $signals[] = ['title' => 'Recent rain below reference',
                         'detail' => number_format(abs($percent), 0).'% less rain than the same period in the '.$years.'-year reference. Verify local conditions.',
                         'source' => 'CHIRPS rainfall estimate', 'date' => $this->date($row['period_end'])];
@@ -61,9 +85,7 @@ final class ClimateAutomaticMonitor
             'signals' => $signals, 'sources' => ['open_meteo' => $weather, 'chirps' => $rainfall],
             'coverage' => $usable.' of 2 rainfall sources ready',
             'limits' => 'These are inspection prompts, not an official El Niño or drought declaration. Confirm crop stage, irrigation and conditions on the farm.',
-            'thresholds' => ['temperature' => (float) config('climate.monitoring.high_temperature_c', 35),
-                'forecast_rain' => (float) config('climate.monitoring.low_forecast_rain_mm', 10),
-                'rainfall_deficit' => (float) config('climate.monitoring.rainfall_deficit_percent', 30)],
+            'thresholds' => $thresholds,
         ];
     }
 
@@ -92,14 +114,16 @@ final class ClimateAutomaticMonitor
             $start = CarbonImmutable::parse($row['period_start'], 'UTC')->startOfDay();
             $end = CarbonImmutable::parse($row['period_end'], 'UTC')->startOfDay();
             $today = CarbonImmutable::parse(LocalTime::now()->toDateString(), 'UTC');
-            $maxAge = $provider === 'open_meteo' ? 12 : 48;
+            $maxAge = $provider === 'open_meteo' ? self::MAX_AGE_HOURS['open_meteo'] : self::MAX_AGE_HOURS['chirps'];
             $stale = $fetched->gt(now()->utc()->addMinutes(5)) || $fetched->lt(now()->utc()->subHours($maxAge)) || ($row['metadata']['is_stale'] ?? false);
             if ($provider === 'open_meteo') {
-                $complete = $start->addDays(6)->equalTo($end) && $start->lte($today) && $end->gte($today)
-                    && (int) ($row['metadata']['forecast_days'] ?? 0) === 7 && (int) ($row['metadata']['rain_days'] ?? 0) === 7;
+                $complete = $start->addDays(self::FORECAST_DAYS - 1)->equalTo($end) && $start->lte($today) && $end->gte($today)
+                    && (int) ($row['metadata']['forecast_days'] ?? 0) === self::FORECAST_DAYS
+                    && (int) ($row['metadata']['rain_days'] ?? 0) === self::FORECAST_DAYS;
             } else {
-                $complete = $start->addDays(29)->equalTo($end) && $end->lt($today) && $end->gte($today->subDays(21))
-                    && (int) ($row['metadata']['days_available'] ?? 0) === 30;
+                $complete = $start->addDays(self::RAINFALL_PERIOD_DAYS - 1)->equalTo($end) && $end->lt($today)
+                    && $end->gte($today->subDays(self::RAINFALL_LATEST_END_DAYS))
+                    && (int) ($row['metadata']['days_available'] ?? 0) === self::RAINFALL_PERIOD_DAYS;
             }
             if (! $complete || $stale) {
                 $result['label'] = $stale ? 'Older reading · awaiting refresh' : 'Period incomplete or too old';

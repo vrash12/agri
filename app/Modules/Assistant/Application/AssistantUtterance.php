@@ -31,8 +31,13 @@ final class AssistantUtterance
      */
     public static function farmerLookup(string $text): ?array
     {
-        $explicit = (bool) preg_match('/^(?:find|search|show(?:\s+me)?|hanapin)\s+(?:ang\s+)?(?:farmer|magsasaka)\s+(.+)$/iu', $text, $match);
-        if (! $explicit && ! preg_match('/^(?:who\s+is|sino\s+si|find|search)\s+(.+)$/iu', $text, $match)) {
+        $explicitPrefix = '(?:show(?:\s+me)?\s+farmer\s+details\s+for\s+'
+            .'|(?:find|search|look\s*up|show(?:\s+me)?|hanapin)\s+(?:ang\s+)?(?:farmer|magsasaka)\s+'
+            .'|(?:tell\s+me\s+(?:(?:everything|all\s+(?:records|information))\s+)?about'
+            .'|show(?:\s+me)?\s+(?:(?:the\s+)?(?:full|complete)\s+(?:record|profile|details)|all\s+records)\s+(?:of|for))\s+farmer\s+'
+            .'|ipakita\s+ang\s+buong\s+tala\s+ni\s+)';
+        $explicit = (bool) preg_match('/^'.$explicitPrefix.'(.+)$/iu', $text, $match);
+        if (! $explicit && ! preg_match('/^(?:who\s+is|sino\s+si|find|search|look\s*up)\s+(.+)$/iu', $text, $match)) {
             return null;
         }
         $name = trim($match[1]);
@@ -63,6 +68,49 @@ final class AssistantUtterance
         }
 
         return ['search' => $name] + ($year === null ? [] : ['year' => $year]);
+    }
+
+    /** Fixed phrases select a local dossier, never a wider or inferred record search. */
+    public static function farmerDossier(string $text): bool
+    {
+        $text = self::withoutFinalPeriod($text);
+        $person = '(?:his|her|their|(?:the\s+)?(?:selected|this|that)\s+farmer(?:[’\x27]s)?)';
+        $source = '(?:(?:(?:all|full|complete)\s+)?(?:records?|profile|details|information)|workbook\s+(?:records|rows)|registry\s+(?:sources|sections)|cooperative\s+memberships|cooperatives|machinery\s+assignments|field\s+checks)';
+
+        return (bool) preg_match('/^(?:(?:show(?:\s+me)?|read|summarize)\s+)?(?:all\s+)?'.$person.'\s+'.$source.'$/iu', $text)
+            || (bool) preg_match('/^(?:tell\s+me\s+everything\s+about|show(?:\s+me)?\s+(?:the\s+)?(?:full|complete)\s+(?:record|profile)\s+of)\s+(?:the\s+)?(?:selected|this|that)\s+farmer$/iu', $text)
+            || (bool) preg_match('/^(?:ipakita|ibuod|basahin)\s+(?:ang\s+)?(?:buong\s+tala|lahat\s+ng\s+(?:tala|records))\s+(?:niya|ng\s+napiling\s+magsasaka)$/iu', $text);
+    }
+
+    /** An overview of the authenticated area, not permission to read arbitrary tables. */
+    public static function scopedOverview(string $text): bool
+    {
+        $text = mb_strtolower(self::withoutFinalPeriod($text));
+
+        return in_array($text, [
+            'read all our lgu records', 'read all our office records', 'show all our data', 'show all our lgu records',
+            'read all data in my scope', 'read all records in my scope', 'summarize all records in my scope',
+            'what data is available in our lgu', 'what data is available in my scope',
+            'ipakita ang lahat ng datos sa ating lgu', 'basahin ang lahat ng tala sa aking saklaw',
+        ], true);
+    }
+
+    /** These dossier sections are current snapshots, not historical registers. */
+    public static function farmerDossierCurrentTopic(string $text): ?string
+    {
+        return match (true) {
+            (bool) preg_match('/\b(?:workbook|registry\s+(?:sources|sections))\b/iu', $text) => 'registry-sources',
+            (bool) preg_match('/\bcooperatives?\b/iu', $text) => 'cooperatives',
+            (bool) preg_match('/\bmachinery\b/iu', $text) => 'machinery',
+            default => null,
+        };
+    }
+
+    private static function withoutFinalPeriod(string $text): string
+    {
+        $text = trim($text, " \t\n\r\0\x0B.!?");
+
+        return trim(preg_replace('/\s+(?:(?:for|in|sa|noong)\s+)?(?:\d{4}|(?:the\s+)?(?:same|that|last|previous|prior|this|current)\s+year|(?:parehong|nakaraang|ngayong)\s+taon|taong\s+iyon)$/iu', '', $text));
     }
 
     public static function indexComparison(string $text): bool

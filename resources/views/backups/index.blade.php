@@ -53,7 +53,7 @@
     </div>
   </header>
 
-  <section class="module-kpis" aria-label="Backup repository summary" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+  <section class="module-kpis module-kpis-compact" aria-label="Backup repository summary">
     <article class="module-kpi"><div class="module-kpi-top"><span class="module-kpi-label">Matching files</span><span class="module-kpi-icon"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5"/></svg></span></div><strong>{{ number_format($filteredFileCount) }}</strong><small>Across {{ number_format($filteredFolderCount) }} folder{{ $filteredFolderCount === 1 ? '' : 's' }}</small></article>
     <article class="module-kpi"><div class="module-kpi-top"><span class="module-kpi-label">Storage represented</span><span class="module-kpi-icon module-kpi-icon-blue"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg></span></div><strong>{{ $formatBytes($filteredBytes) }}</strong><small>Combined size of the current result set</small></article>
 

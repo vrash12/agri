@@ -4,6 +4,17 @@
 
 @push('styles')
   @include('partials.operations-ui-styles')
+  <style>
+    /* Phones: each archived report becomes a labelled card instead of a sideways-scrolling table. */
+    @media (max-width: 640px) {
+      .report-archive-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .report-archive-table, .report-archive-table tbody, .report-archive-table tr, .report-archive-table th, .report-archive-table td { display: block; width: 100%; }
+      .report-archive-table tr { padding: 14px 16px; border-bottom: 1px solid #e4eae6; }
+      .report-archive-table th[scope="row"] { padding: 0 0 8px; font-size: 15px; }
+      .report-archive-table td { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; padding: 3px 0; border: 0; font-size: 13px; }
+      .report-archive-table td::before { content: attr(data-label); color: var(--module-muted, #66756d); font-weight: 600; }
+    }
+  </style>
 @endpush
 
 @section('content')
@@ -63,7 +74,7 @@
       </div>
     @else
       <div class="module-table-scroll">
-        <table class="module-table">
+        <table class="module-table report-archive-table">
           <thead>
             <tr>
               <th scope="col">Report</th>
@@ -76,9 +87,9 @@
             @foreach($reports as $report)
               <tr>
                 <th scope="row"><a href="{{ route('reports.show', $report) }}">{{ $report->title }}</a></th>
-                <td>{{ $report->period_start->format('M j, Y') }} – {{ $report->period_end->format('M j, Y') }}</td>
-                <td>{{ $report->periodTypeLabel() }}</td>
-                <td>{{ $report->sourceLabel() }}<br><small class="module-hint">{{ \App\Support\LocalTime::fromUtc($report->created_at)?->format('M j, Y g:i A') }}</small></td>
+                <td data-label="Period">{{ $report->period_start->format('M j, Y') }} – {{ $report->period_end->format('M j, Y') }}</td>
+                <td data-label="Type">{{ $report->periodTypeLabel() }}</td>
+                <td data-label="Created">{{ $report->sourceLabel() }}<br><small class="module-hint">{{ \App\Support\LocalTime::fromUtc($report->created_at)?->format('M j, Y g:i A') }}</small></td>
               </tr>
             @endforeach
           </tbody>

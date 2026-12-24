@@ -3,11 +3,11 @@
 namespace App\Modules\Climate\Application;
 
 use App\Models\FarmPlot;
-use App\Models\HarvestRecord;
 use App\Models\ParcelCropSeason;
 use App\Models\ParcelFieldAssessment;
 use App\Models\User;
 use App\Support\MunicipalityAccess;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 
@@ -29,7 +29,7 @@ final class ParcelVisitPriority
     public const REASONS = [
         'visit_overdue' => 'Planned field visit is overdue',
         'satellite_decline' => 'Greenness or moisture fell in saved pictures',
-        'no_harvest' => 'Planted this season, no harvest recorded',
+        'no_harvest' => 'Crop recorded; no linked harvest',
     ];
 
     public function __construct(private MunicipalityAccess $access, private ParcelSatelliteHistory $satellites, private ParcelStressMonitor $monitor) {}
@@ -53,7 +53,7 @@ final class ParcelVisitPriority
         $assessments = $this->latestAssessments($ids, $year, $season);
         $seasons = ParcelCropSeason::query()->whereIn('farm_plot_id', $ids)->where('crop_year', $year)->where('season', $season)
             ->where('crop', '!=', 'not_recorded')->get(['id', 'farm_plot_id', 'municipality_id'])->keyBy('farm_plot_id');
-        $harvested = $this->harvestedPlots($ids, $seasons->pluck('id')->all(), $year, $season);
+        $harvested = $this->harvestedPlots($ids, $year, $season);
         $today = ParcelSuitability::today();
 
         $flagged = [];
@@ -112,27 +112,36 @@ final class ParcelVisitPriority
     }
 
     /** @return array{plots:array<int,bool>,seasons:array<int,bool>} */
-    private function harvestedPlots(array $plotIds, array $seasonIds, int $year, string $season): array
+    private function harvestedPlots(array $plotIds, int $year, string $season): array
     {
         $result = ['plots' => [], 'seasons' => []];
         if ($plotIds === [] || ! Schema::hasTable('harvest_records')) {
             return $result;
         }
         $hasSeasonLink = Schema::hasColumn('harvest_records', 'parcel_crop_season_id');
-        $rows = HarvestRecord::query()->where('harvest_year', $year)->where('season', $season)
-            ->where(function ($query) use ($plotIds, $seasonIds, $hasSeasonLink): void {
-                $query->whereIn('farm_plot_id', $plotIds);
-                if ($hasSeasonLink && $seasonIds !== []) {
-                    $query->orWhereIn('parcel_crop_season_id', $seasonIds);
+        // The outer IDs were already scoped. EXISTS keeps results bounded to
+        // those parcels, regardless of how many harvest records they have.
+        $plots = FarmPlot::query()->join('farmers', 'farmers.id', '=', 'farm_plots.farmer_id')
+            ->join('parcel_crop_seasons as pcs', function ($join) use ($year, $season): void {
+                $join->on('pcs.farm_plot_id', '=', 'farm_plots.id')->on('pcs.municipality_id', '=', 'farmers.municipality_id')
+                    ->where('pcs.crop_year', $year)->where('pcs.season', $season);
+            })->whereIn('farm_plots.id', $plotIds)
+            ->whereExists(function (QueryBuilder $harvest) use ($year, $season, $hasSeasonLink): void {
+                $harvest->selectRaw('1')->from('harvest_records as h')
+                    ->whereColumn('h.farmer_id', 'farm_plots.farmer_id')
+                    ->whereColumn('h.municipality_id', 'farmers.municipality_id')
+                    ->where('h.harvest_year', $year)->where('h.season', $season);
+                if (! $hasSeasonLink) {
+                    $harvest->whereColumn('h.farm_plot_id', 'farm_plots.id');
+
+                    return;
                 }
-            })->get($hasSeasonLink ? ['farm_plot_id', 'parcel_crop_season_id'] : ['farm_plot_id']);
-        foreach ($rows as $row) {
-            if ($row->farm_plot_id) {
-                $result['plots'][(int) $row->farm_plot_id] = true;
-            }
-            if ($hasSeasonLink && $row->parcel_crop_season_id) {
-                $result['seasons'][(int) $row->parcel_crop_season_id] = true;
-            }
+                $harvest->where(fn (QueryBuilder $link) => $link->whereColumn('h.farm_plot_id', 'farm_plots.id')->orWhereColumn('h.parcel_crop_season_id', 'pcs.id'))
+                    ->where(fn (QueryBuilder $link) => $link->whereNull('h.farm_plot_id')->orWhereColumn('h.farm_plot_id', 'farm_plots.id'))
+                    ->where(fn (QueryBuilder $link) => $link->whereNull('h.parcel_crop_season_id')->orWhereColumn('h.parcel_crop_season_id', 'pcs.id'));
+            })->distinct()->pluck('farm_plots.id');
+        foreach ($plots as $plotId) {
+            $result['plots'][(int) $plotId] = true;
         }
 
         return $result;

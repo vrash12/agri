@@ -114,7 +114,7 @@ class PublicFarmerLandMapTest extends TestCase
         $this->actingAs($this->municipalUser)
             ->get(route('farmers.id-card', $this->farmer))
             ->assertOk()
-            ->assertSee('SCAN LAND MAP')
+            ->assertSee('Scan to view the land map')
             ->assertSee('data:image/svg+xml;base64,', false)
             ->assertSee($scanUrl, false);
     }

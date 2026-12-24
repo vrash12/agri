@@ -201,6 +201,33 @@ class BarangayBoundaryTest extends TestCase
         }
     }
 
+    public function test_a_crlf_checkout_of_the_pinned_reference_verifies_but_altered_content_still_fails(): void
+    {
+        $lf = file_get_contents(database_path('seeders/data/ramos_barangay_reference_boundaries.geojson'));
+        $this->assertStringNotContainsString("\r", $lf);
+        $original = database_path();
+        $temp = sys_get_temp_dir().DIRECTORY_SEPARATOR.'agrilgu-barangay-'.uniqid();
+        $file = $temp.'/seeders/data/ramos_barangay_reference_boundaries.geojson';
+        mkdir(dirname($file), 0777, true);
+        $this->app->useDatabasePath($temp);
+        try {
+            // The production checkout held these exact bytes with CRLF endings.
+            file_put_contents($file, str_replace("\n", "\r\n", $lf));
+            $this->assertCount(9, app(BarangayBoundaryReferences::class)->forMunicipality($this->ramos)['features']);
+
+            file_put_contents($file, str_replace('Pance', 'Pancf', str_replace("\n", "\r\n", $lf)));
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('checksum does not match');
+            app(BarangayBoundaryReferences::class)->forMunicipality($this->ramos);
+        } finally {
+            $this->app->useDatabasePath($original);
+            @unlink($file);
+            @rmdir(dirname($file));
+            @rmdir(dirname($file, 2));
+            @rmdir($temp);
+        }
+    }
+
     public function test_reference_failure_returns_a_generic_retryable_message(): void
     {
         $this->mock(BarangayBoundaryReferences::class, function ($mock) {

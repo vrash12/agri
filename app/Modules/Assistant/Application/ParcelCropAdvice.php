@@ -21,6 +21,18 @@ use Throwable;
  */
 final class ParcelCropAdvice
 {
+    public const PURPOSES = [
+        'crop_care' => 'Suggest crop-care checks',
+        'field_visit' => 'Prepare a field-visit checklist',
+        'explain_signals' => 'Explain satellite and rainfall signals',
+    ];
+
+    private const QUESTIONS = [
+        'crop_care' => 'What general crop-care checks should agriculture-office staff consider for a field with these conditions?',
+        'field_visit' => 'Prepare a short numbered field-visit checklist: what staff should inspect, what to ask about crop and water conditions, and what observations to record. Use the following categories to choose useful checks; unknown values are questions to verify, not findings. Do not assign people, dates, routes or treatments.',
+        'explain_signals' => 'Explain in a short numbered list what the saved satellite greenness and municipality-level rainfall categories can and cannot mean, how to cross-check them against the field-condition category, and what staff should verify next. Missing or conflicting categories cannot establish crop health or a cause. Do not invent measurements, dates or diagnoses.',
+    ];
+
     /** The complete provider allowlist: field => value => application-owned label. */
     public const CATEGORIES = [
         'crop' => ['rice' => 'Rice / Palay', 'corn' => 'Corn', 'vegetables' => 'Vegetables', 'root_crops' => 'Root crops',
@@ -62,21 +74,26 @@ final class ParcelCropAdvice
     }
 
     /** The exact application-owned provider question. Rejects anything outside the allowlist. */
-    public function question(array $categories): string
+    public function question(array $categories, string $purpose = 'crop_care'): string
     {
+        $purpose = $this->purpose($purpose);
         $categories = $this->validated($categories);
         $lines = [];
         foreach (self::QUESTION_LABELS as $field => $label) {
             $lines[] = $label.': '.self::CATEGORIES[$field][$categories[$field]];
         }
 
-        return "What general crop-care checks should agriculture-office staff consider for a field with these conditions?\n".implode("\n", $lines);
+        return self::QUESTIONS[$purpose]."\n".implode("\n", $lines);
     }
 
     /** @return list<string> Reviewed agriculture topics, primary first. */
-    public function topics(array $categories): array
+    public function topics(array $categories, string $purpose = 'crop_care'): array
     {
+        $purpose = $this->purpose($purpose);
         $c = $this->validated($categories);
+        if ($purpose === 'explain_signals') {
+            return ['satellite-indices', 'weather'];
+        }
         $active = in_array($c['growth_stage'], ['establishment', 'vegetative', 'flowering', 'grain_filling', 'unknown'], true);
         $dry = in_array($c['rainfall'], ['below_reference', 'little_rain_forecast'], true);
 
@@ -92,15 +109,16 @@ final class ParcelCropAdvice
         };
     }
 
-    public function advise(User $user, array $categories): array
+    public function advise(User $user, array $categories, string $purpose = 'crop_care'): array
     {
         Gate::forUser($user)->authorize('use', OfficeAssistant::class);
         abort_if($user->isProvincialVeterinaryOffice(), 403, 'Crop advice is available to agriculture office accounts only.');
-        $question = $this->question($categories);
+        $purpose = $this->purpose($purpose);
+        $question = $this->question($categories, $purpose);
         if (! $this->assistant->configured()) {
             throw new AssistantUnavailable('AI crop advice is not available. Ask your administrator to enable the Assistant.');
         }
-        $evidence = $this->evidence($user, $this->topics($categories));
+        $evidence = $this->evidence($user, $this->topics($categories, $purpose)) + ['purpose' => $purpose];
         $agent = new CropAdviceAgent($evidence['passages']);
         $normalized = $this->validated($categories);
         ksort($normalized);
@@ -109,7 +127,7 @@ final class ParcelCropAdvice
             'schema' => array_map(static fn (Type $type): array => $type->toArray(), $agent->schema(new JsonSchemaTypeFactory)),
             'generation' => ['strict' => true, 'temperature' => 0, 'max_tokens' => 600],
             'agent_revision' => hash_file('sha256', app_path('Modules/Assistant/Infrastructure/CropAdviceAgent.php')),
-            'categories' => $normalized, 'knowledge' => $evidence['version'],
+            'categories' => $normalized, 'purpose' => $purpose, 'knowledge' => $evidence['version'],
             'passages' => array_column($evidence['passages'], 'id'), 'model' => config('assistant.model'),
             'question' => $question, 'instructions' => $agent->instructions(),
         ], JSON_THROW_ON_ERROR));
@@ -178,6 +196,15 @@ final class ParcelCropAdvice
         }
     }
 
+    private function purpose(string $purpose): string
+    {
+        if (! isset(self::PURPOSES[$purpose])) {
+            throw new AssistantUnavailable('Choose a supported parcel AI task.', 422);
+        }
+
+        return $purpose;
+    }
+
     private function validated(array $categories): array
     {
         if (array_diff_key(self::CATEGORIES, $categories) !== [] || array_diff_key($categories, self::CATEGORIES) !== []) {
@@ -229,7 +256,7 @@ final class ParcelCropAdvice
 
     private function result(array $validated, array $evidence, string $delivery, int $input = 0, int $output = 0): array
     {
-        return $validated + ['delivery' => $delivery, 'input_tokens' => max(0, $input), 'output_tokens' => max(0, $output),
+        return $validated + ['delivery' => $delivery, 'purpose' => $evidence['purpose'], 'input_tokens' => max(0, $input), 'output_tokens' => max(0, $output),
             'retrieved_passages' => count($evidence['passages'])];
     }
 

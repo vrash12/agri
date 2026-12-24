@@ -50,7 +50,7 @@
 .climate-risk .climate-source-card p{margin:0;color:#52645b;font-size:13px;line-height:1.5}
 .climate-risk .climate-source-card small{color:var(--climate-muted);font-size:12px;line-height:1.4}
 .climate-risk .climate-source-card a{margin-top:auto;color:#1f6947;font-size:13px;font-weight:600}
-.climate-risk .climate-source-kicker{color:#7a5b08;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.climate-risk .climate-source-kicker{color:#7a5b08;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 @media (max-width:900px){.climate-risk .climate-source-grid{grid-template-columns:1fr 1fr}}
 @media (max-width:620px){.climate-risk .climate-source-grid{grid-template-columns:1fr}.climate-risk .climate-source-note{white-space:normal}}
 .climate-risk .climate-explanation,.climate-risk .climate-map-status{font-size:14px;line-height:1.65;color:var(--climate-muted);padding:0 20px}
@@ -75,3 +75,5 @@
 .climate-risk .module-actions .module-input{flex:1;min-width:200px}
 @media(max-width:1050px){.climate-risk .climate-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.climate-risk .climate-evidence{grid-template-columns:1fr}}
 @media(max-width:650px){.climate-risk .climate-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.climate-risk .climate-filters>div{min-width:100%}.climate-risk .climate-map{height:420px}.climate-risk .climate-rain-days{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.climate-risk .climate-sources .module-actions>a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:560px){.climate-risk .climate-sources .module-actions{flex-direction:column;gap:0}.climate-risk details>summary{min-height:44px;padding-block:10px}}

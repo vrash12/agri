@@ -116,6 +116,10 @@
   .ops-kpi-value-row { flex-wrap: wrap; }
   .ops-kpi-value-row .ops-kpi-value { margin-bottom: 12px; }
   .ops-kpi-value-row > span { color: var(--ops-muted); font-size: 12px; }
+  /* Zero figures explain themselves and offer the next step, instead of a bare 0. */
+  .ops-kpi-note { margin: -8px 0 12px; color: var(--ops-muted); font-size: 12.5px; line-height: 1.45; }
+  .ops-kpi-note a { color: var(--ops-green); font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .ops-kpi-note a:hover { text-decoration: underline; }
   .ops-kpi-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid #edf1ee; font-size: 12px; color: var(--ops-muted); line-height: 1.5; flex-wrap: wrap; }
   .ops-kpi-foot a, .ops-text-link, .ops-row-link, .ops-cell-link { color: var(--ops-green); font-weight: 700; text-decoration: none; }
   .ops-kpi-foot a:hover, .ops-text-link:hover, .ops-row-link:hover, .ops-cell-link:hover { text-decoration: underline; }
@@ -250,7 +254,10 @@
     .ops-dashboard { gap: 18px; }
     .ops-header h1 { font-size: 28px; }
     .ops-overview { padding: 22px; border-radius: 12px; }
-    .ops-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* The place label sits above full-width actions instead of squeezing them into a column. */
+    .ops-overview-copy { flex-direction: column; align-items: stretch; gap: 14px; }
+    .ops-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; margin-top: 0; }
+    .ops-actions > .ops-button-primary:last-child, .ops-actions > .ops-button:only-child { grid-column: 1 / -1; }
     .ops-actions .ops-button { padding: 10px 8px; font-size: 12px; line-height: 1.4; }
     .ops-actions .ops-button svg { display: none; }
     .ops-section-heading > span { max-width: 90px; text-align: right; line-height: 1.5; }

@@ -398,6 +398,28 @@ class AssistantConversationTest extends TestCase
         ];
     }
 
+    public function test_everyday_office_phrasings_resolve_to_the_same_bounded_reports(): void
+    {
+        $resolver = app(AssistantIntentResolver::class);
+        foreach ([
+            'Number of farmers in our municipality' => ['farmers', null], 'How many hectares are mapped?' => ['farmers', null],
+            'How many farmers don\'t have a mapped farm?' => ['data-quality', 'unmapped'], 'Missing FFRS' => ['data-quality', 'missing-ffrs'],
+            'Farmers without a farm location' => ['data-quality', 'missing-location'], 'Which records need cleanup?' => ['data-quality', null],
+        ] as $question => [$task, $focus]) {
+            $intent = $resolver->resolve($question, [], 'dashboard', 2026);
+            $this->assertSame($task, $intent['task'], $question);
+            $this->assertSame($focus, $intent['focus'] ?? null, $question);
+        }
+        $lookup = $resolver->resolve('Look up Juan Fixture', [], 'dashboard', 2026);
+        $this->assertSame(['farmer-search', 'Juan Fixture'], [$lookup['task'], $lookup['search'] ?? null]);
+        // Protected fields and record-list requests still clarify.
+        foreach (['Look up farmer addresses', 'Look up the contact number of Juan', 'List farmers per barangay'] as $question) {
+            $this->assertSame('clarification', $resolver->resolve($question, [], 'dashboard', 2026)['task'], $question);
+        }
+        $this->ask('Look up Juan Fixture')->assertOk()->assertJsonPath('source', 'records')->assertSee('Juan Fixture');
+        OfficeHelpAgent::assertNeverPrompted();
+    }
+
     #[DataProvider('unsupportedReportSubsets')]
     public function test_unsupported_report_filters_never_read_or_generate_broader_totals(string $question): void
     {
@@ -430,6 +452,9 @@ class AssistantConversationTest extends TestCase
             'Show fertilizer and seed releases for 2025', 'Show corn and rice harvests for 2025',
             'How much hybrid rice seed did we release in 2025?', 'Show corn harvests in January 2025',
             'Compare female farmers with last year',
+            // A named place is never answered with the whole-area review or totals.
+            'Data quality for Anao', 'Which records need cleanup in Anao?', 'How many farmers do we have in San Isidro?',
+            'Number of farmers in Tarlac municipality', 'Farmers without a mapped farm in San Isidro',
         ]);
     }
 
@@ -507,6 +532,11 @@ class AssistantConversationTest extends TestCase
     public static function expandedHelpCases(): array
     {
         return [
+            ['How do I add a farmer?', 'farmer-registry'], ['How can I encode a new farmer?', 'farmer-registry'],
+            ['Paano magdagdag ng magsasaka?', 'farmer-registry'],
+            ['How do I generate a monthly report?', 'period-reports'], ['Where are the monthly reports?', 'period-reports'],
+            ['How do I print a report?', 'period-reports'], ['How do I compare municipalities?', 'period-reports'],
+            ['How do I use Ask the map?', 'map-assistant'], ['What is the field visit priority layer?', 'map-assistant'],
             ['How do I read weather guidance?', 'weather'], ['Explain data quality checks.', 'data-quality'],
             ['What is AgriLGU?', 'system-overview'], ['Explain RAG.', 'ai-technology'],
             ['Do you send farmer records to OpenAI?', 'assistant-privacy'],

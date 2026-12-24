@@ -141,6 +141,46 @@
   let searchVersion = 0;
   let imagePending = false;
   let imageVersion = 0;
+  const savedHistory = {};
+  const savedCloudLimits = Object.assign({}, config.savedCloudLimits);
+  Object.keys(config.savedHistory || {}).forEach(id => {
+    if (Array.isArray(config.savedHistory[id])) savedHistory[id] = config.savedHistory[id].slice();
+  });
+  let savedTimeline = null;
+  function syncSavedTimeline() {
+    const panel = byId('satelliteSavedTimelinePanel');
+    const host = byId('satelliteSavedTimeline');
+    if (!panel || !host || !window.ParcelSatelliteTimeline) return;
+    const index = selectedIndex();
+    const list = Array.isArray(savedHistory[index.id]) ? savedHistory[index.id] : [];
+    const normalized = window.ParcelSatelliteTimeline.normalizePoints(list, index.id);
+    panel.hidden = !normalized.length;
+    if (!normalized.length) {
+      if (savedTimeline) savedTimeline.stop();
+      return;
+    }
+    const lead = byId('satelliteSavedTimelineLead');
+    if (lead) lead.textContent = 'Saved ' + index.id.toUpperCase() + ' (' + index.name + ') readings for this parcel. Scrub dates locally without starting a new satellite request.';
+    if (!savedTimeline) {
+      savedTimeline = window.ParcelSatelliteTimeline.mount(host, {
+        document: document, window: window, indexId: index.id, label: index.name, points: normalized
+      });
+    } else {
+      savedTimeline.update(normalized, { indexId: index.id, label: index.name });
+    }
+  }
+  function rememberSavedRows(indexId, returnedRows, cloudLimit) {
+    const usable = (returnedRows || []).filter(item => item && item.status === 'available' && typeof item.mean === 'number');
+    if (!usable.length) return;
+    // Like the server, a different cloud filter starts a new series instead of being compared.
+    if (savedCloudLimits[indexId] !== cloudLimit) savedHistory[indexId] = [];
+    savedCloudLimits[indexId] = cloudLimit;
+    const merged = new Map();
+    (savedHistory[indexId] || []).forEach(item => { if (item && item.date) merged.set(item.date, item); });
+    usable.forEach(item => merged.set(item.date, { date: item.date, mean: item.mean, valid_pixels: item.valid_pixels, is_stale: false }));
+    savedHistory[indexId] = Array.from(merged.values()).sort((a, b) => a.date.localeCompare(b.date)).slice(-90);
+    syncSavedTimeline();
+  }
   function searchControl() {
     const seconds = statsCooldown.remaining();
     loadButton.disabled = !canSearch || statsPending || seconds > 0;
@@ -264,6 +304,7 @@
   // The parent keeps only this last authorized iframe. Hiding it cancels
   // pending work; resuming never automatically requests provider processing.
   window.__pauseParcelSatellite = function () {
+    if (savedTimeline) savedTimeline.stop();
     const cancelledSearch = statsPending, cancelledImage = imagePending;
     searchVersion += 1; statsRequest.cancel(); imageRequest.cancel(); statsPending = false; searchControl();
     imageVersion += 1; imagePending = false;
@@ -433,6 +474,7 @@
       });
       if (!result) return;
       rows = result.value; period = next;
+      rememberSavedRows(next.index, rows, next.max_cloud);
       history();
       daySelect.replaceChildren();
       rows.forEach(row => daySelect.add(new Option(row.date + (row.status === 'no_data' ? ' · No usable reading' : ' · Reading available'), row.date)));
@@ -470,6 +512,7 @@
   }
   indexSelect.addEventListener('change', function () {
     resetSearch('Check changed to ' + selectedIndex().name.toLowerCase() + '.');
+    syncSavedTimeline();
   });
   ['satelliteFrom', 'satelliteTo', 'satelliteCloud'].forEach(id => {
     byId(id).addEventListener('input', () => resetSearch('Search options changed. Previous results have been cleared.'));
@@ -517,4 +560,5 @@
   indexLabels();
   dateShortcutLabels();
   resultVisibility();
+  syncSavedTimeline();
 }());

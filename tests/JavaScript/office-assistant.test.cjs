@@ -404,11 +404,11 @@ test('oversized or malformed evidence never blocks a valid answer and source cou
     assert.equal(ui.messages.children.at(-1).querySelectorAll('details').length, 0);
   }
   const ui = setup(async () => reply('A safe answer.', { source: 'records', evidence: {
-    sources: Array.from({ length: 10 }, (_, i) => ({ title: 'Source ' + i })),
+    sources: Array.from({ length: 16 }, (_, i) => ({ title: 'Source ' + i })),
     limitations: Array.from({ length: 8 }, (_, i) => 'Limit ' + i) } }));
   ui.input.value = 'Office records'; await ui.form.fire('submit');
   const evidence = ui.messages.children.at(-1).querySelectorAll('details')[0];
-  assert.equal(evidence.querySelectorAll('span').length, 8);
+  assert.equal(evidence.querySelectorAll('span').length, 12);
   assert.equal(evidence.querySelectorAll('li').filter(li => li.textContent.startsWith('Limit')).length, 6);
 });
 
@@ -1096,4 +1096,37 @@ test('typing respects the reader position and never splits combined Unicode char
   assert.ok(content(ui).startsWith('👩🏽‍🌾'));
   assert.equal(ui.body.scrollTop, 60); assert.equal(ui.jump.hidden, false);
   ui.advance(4000); assert.equal(ui.body.scrollTop, 60);
+});
+
+test('a long reply stays anchored at its first line instead of scrolling to its end', async () => {
+  // Real browsers measure layout; the reply's first line sits 450px into the chat content.
+  const original = Element.prototype.getBoundingClientRect;
+  let ui;
+  Element.prototype.getBoundingClientRect = function () { return { top: this === ui.body ? 100 : 100 + 450 - ui.body.scrollTop }; };
+  try {
+    ui = setup(async () => reply('Check the registry first. '.repeat(40)), { reducedMotion: false });
+    ui.body.scrollHeight = 1000; ui.body.clientHeight = 300; ui.body.scrollTop = 700;
+    ui.input.value = 'Question'; await ui.form.fire('submit'); ui.advance(24);
+    assert.equal(ui.body.scrollTop, 442, 'the start of the answer is kept in view');
+    assert.equal(ui.jump.hidden, false, 'Jump to latest remains available for the end');
+    ui.advance(4000);
+    assert.equal(ui.body.scrollTop, 442, 'finishing the reveal does not jump to the end');
+  } finally {
+    Element.prototype.getBoundingClientRect = original;
+  }
+});
+
+test('a reply that fits still scrolls fully into view', async () => {
+  const original = Element.prototype.getBoundingClientRect;
+  let ui;
+  Element.prototype.getBoundingClientRect = function () { return { top: this === ui.body ? 100 : 100 + 900 - ui.body.scrollTop }; };
+  try {
+    ui = setup(async () => reply('Short answer.'), { reducedMotion: false });
+    ui.body.scrollHeight = 1000; ui.body.clientHeight = 300; ui.body.scrollTop = 700;
+    ui.input.value = 'Question'; await ui.form.fire('submit'); ui.advance(4000);
+    assert.equal(ui.body.scrollTop, 700);
+    assert.equal(ui.jump.hidden, true);
+  } finally {
+    Element.prototype.getBoundingClientRect = original;
+  }
 });

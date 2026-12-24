@@ -36,7 +36,13 @@ final class AssistantRecords implements OfficeRecordReader
 {
     private const GROUPS = 10;
 
-    public function __construct(private MunicipalityAccess $access, private AssistantDataQuality $quality, private AssistantOperationalReports $operations) {}
+    public function __construct(
+        private MunicipalityAccess $access,
+        private AssistantDataQuality $quality,
+        private AssistantOperationalReports $operations,
+        private AssistantFarmerDetails $farmerDetails,
+        private AssistantScopeRecords $scopeRecords,
+    ) {}
 
     /** @return array{answer:string,source:string,report:string,year:int,actions:array,links:array} */
     public function answer(User $user, string $question, int $year, ?int $farmerId = null): array
@@ -90,7 +96,9 @@ final class AssistantRecords implements OfficeRecordReader
                 default => $this->result('I can answer questions about your farmers, farm-location (barangay) breakdowns, imported workbook sections, seasonal crops, assistance, harvests, Animal Health, cooperatives, machinery and LGU profile setup — for example “How many farmers do we have?” or “Show assistance for '.$year.'”. To find one person, type “Find farmer” followed by a name or AgriLGU ID. Reports cover your account’s permitted area and one reporting year.', 'guidance', $year),
             };
 
-            return $result + ['evidence' => $this->evidence($user, $result['report'], $year)];
+            $result['evidence'] ??= $this->evidence($user, $result['report'], $year);
+
+            return $result;
         } catch (QueryException $exception) {
             // SQL errors can contain protected values. Never log the SQL or bindings.
             Log::warning('Assistant records could not be read.', ['exception_type' => $exception::class]);
@@ -423,16 +431,30 @@ final class AssistantRecords implements OfficeRecordReader
             .'They have '.RecordReplyText::count($plotCount, 'saved parcel').($plotCount > 0 ? ' covering '.RecordReplyText::hectares((float) (clone $plots)->sum('area_ha')) : '')
             .($farmer->farm_area_ha === null ? ', and no declared farm area is recorded.' : ', and a declared farm area of '.RecordReplyText::hectares((float) $farmer->farm_area_ha).'.');
         $items = ["Crops recorded for {$year}: ".($crops->isEmpty() ? 'none classified yet' : $crops->map(fn ($row) => ParcelCropSeason::CROPS[$row->crop])->implode(', '))];
+        $limitations = [];
         if ($detail !== 'farmer-parcels') {
             $assistance = $this->assistanceFigures($user, $year, $farmer);
             $harvests = $this->harvestFigures($user, $year, $farmer);
             $items[] = "Assistance received in {$year}: ".($assistance['records'] === 0 ? 'none recorded'
-                : RecordReplyText::count($assistance['records'], 'release').($assistance['groups']->isEmpty() ? '' : ' — '.implode(', ', $this->groupLines($assistance['groups']))));
+                : RecordReplyText::count($assistance['records'], 'release').($assistance['groups']->isEmpty() ? '' : ' — '.implode(', ', $this->groupLines($assistance['groups']))))
+                .($assistance['more'] ? '. First 10 quantity groups shown; open the farmer record for the rest.' : '')
+                .($assistance['incomplete'] > 0 ? ' '.RecordReplyText::count($assistance['incomplete'], 'release has', 'releases have').' incomplete quantity/type/unit information.' : '')
+                .($assistance['undated'] > 0 ? ' '.RecordReplyText::count($assistance['undated'], 'undated release is', 'undated releases are').' excluded from the year total.' : '');
             $items[] = "Harvests in {$year}: ".($harvests['records'] === 0 ? 'none recorded'
-                : RecordReplyText::count($harvests['records'], 'record').($harvests['groups']->isEmpty() ? '' : ' — '.implode(', ', $this->groupLines($harvests['groups']))));
+                : RecordReplyText::count($harvests['records'], 'record').($harvests['groups']->isEmpty() ? '' : ' — '.implode(', ', $this->groupLines($harvests['groups']))))
+                .($harvests['more'] ? '. First 10 commodity/unit groups shown; open the farmer record for the rest.' : '')
+                .($harvests['incomplete'] > 0 ? ' '.RecordReplyText::count($harvests['incomplete'], 'record has', 'records have').' incomplete quantity/crop/unit information.' : '')
+                .($harvests['undated'] > 0 ? ' '.RecordReplyText::count($harvests['undated'], 'record without a harvest year is', 'records without a harvest year are').' excluded from the year total.' : '');
+            $details = $this->farmerDetails->read($user, $farmer, $year);
+            $items = [...$items, ...$details['items']];
+            $limitations = $details['limitations'];
         }
 
-        return $this->result(RecordReplyText::compose($lead, $items, note: 'Saved boundaries are planning records, not proof of ownership; quantities keep their own units.'), $detail, $year, links: $links) + ['_farmer_id' => $farmer->id];
+        $evidence = $this->evidence($user, $detail, $year);
+        $evidence['limitations'] = [...$evidence['limitations'], ...$limitations];
+
+        return $this->result(RecordReplyText::compose($lead, $items, note: 'Saved boundaries are planning records, not proof of ownership; quantities keep their own units. Open the farmer record for the full authorized details.'), $detail, $year, links: $links)
+            + ['_farmer_id' => $farmer->id, 'evidence' => $evidence];
     }
 
     /** @return list<string> */
@@ -500,12 +522,13 @@ final class AssistantRecords implements OfficeRecordReader
             // Each dedicated report supplies its own breakdown and caveats.
             $items[] = $this->operations->overviewLine($user, $topic, $year);
         }
+        $items = [...$items, ...$this->scopeRecords->lines($user, $year)];
 
         return RecordReplyText::compose(
             'Here’s '.RecordReplyText::area($user).' at a glance: '.RecordReplyText::count($farmers['total'], 'registered farmer').' today, with '
                 .RecordReplyText::count($assistance['records'], 'assistance release').' and '.RecordReplyText::count($harvests['records'], 'harvest record')." recorded for {$year}.",
             $items,
-            note: "Farmer, workbook, cooperative and machinery figures are current; the rest are for {$year}. Ask about any one for its details — LGU profile setup is available separately.",
+            note: "Registry, workbook, cooperative, machinery and office setup figures are current; dated activity is labeled for {$year}. These are supported operational records, not a database dump. Find a farmer by name or AgriLGU ID to read their linked records.",
         );
     }
 
@@ -578,11 +601,13 @@ final class AssistantRecords implements OfficeRecordReader
             'lgu-profile' => ['LGU profile and website settings', 'settings.lgu.index', 'Active office configuration; page publication does not verify DNS/HTTPS.'],
             'crops' => ['Seasonal parcel crop records', 'farmers.index', "Stated crop year {$year}; valid same-LGU parcel-season records, not planted hectares."],
             'barangays' => ['Farmer registry farm locations', 'farmers.index', 'Current free-text farm location on each profile, grouped per municipality; not an official barangay list.'],
+            'field-checks' => ['Saved parcel field checks', 'farmers.index', "Crop year {$year}; saved observations on valid owned parcels, not a live assessment of field conditions."],
+            'climate-records' => ['Saved LGU climate assessments', 'climate-risk.index', "Office assessments observed in {$year}; recorded reports, not current weather or unique affected farms."],
         ];
         $topics = match ($report) {
-            'summary' => ['farmers', 'assistance', 'harvests', 'animal-health', 'registry-sources', 'crops', 'cooperatives', 'machinery'],
+            'summary' => ['farmers', 'assistance', 'harvests', 'animal-health', 'registry-sources', 'crops', 'cooperatives', 'machinery', 'lgu-profile', 'field-checks', 'climate-records'],
             'barangays' => ['barangays', 'assistance', 'harvests'],
-            'farmer' => ['farmers', 'crops', 'assistance', 'harvests'],
+            'farmer' => ['farmers', 'crops', 'assistance', 'harvests', 'registry-sources', 'cooperatives', 'machinery', 'field-checks'],
             'farmer-parcels' => ['farmers', 'crops'],
             'farmer-assistance' => ['farmers', 'assistance'],
             'farmer-harvests' => ['farmers', 'harvests'],
@@ -597,6 +622,7 @@ final class AssistantRecords implements OfficeRecordReader
             'registry-sources' => ['farmer_registry_source_rows'], 'cooperatives' => ['farmers_cooperatives', 'cooperative_farmer'],
             'machinery' => ['agricultural_machineries'], 'lgu-profile' => ['municipality_profiles', 'municipality_websites'],
             'crops' => ['parcel_crop_seasons'], 'barangays' => ['farmers', 'farm_plots'],
+            'field-checks' => ['parcel_field_assessments'], 'climate-records' => ['climate_risk_assessments'],
         ];
         foreach ($topics as $topic) {
             [$title, $route, $detail] = $catalog[$topic];

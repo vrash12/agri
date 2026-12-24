@@ -29,7 +29,7 @@ final class AssistantIdentity
                 : 'I can answer quick questions about your office records and explain how AgriLGU works.
 
 '
-                    .'1. Your records: farmers, parcels, assistance, harvests, Animal Health, cooperatives, machinery and crops, for example “How many farmers do we have?” or “How much fertilizer did we give out this year?”
+                    .'1. Your records: farmers, parcels, assistance, harvests, Animal Health, cooperatives, machinery, crops, workbook sections, saved field checks and LGU setup. Ask “Summarize all records in my scope”, or “Find farmer” followed by a name or AgriLGU ID, then “Show all their records”.
 '
                     .'2. AgriLGU features: farmer registry, parcels, crop plotting, satellite indices, El Niño readiness, dashboard, weather, geofences, accounts, backups and audit tools
 '

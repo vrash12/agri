@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="{{ asset('css/farmer-parcel-stats.css') }}?v={{ @filemtime(public_path('css/farmer-parcel-stats.css')) ?: 1 }}">
 <link rel="stylesheet" href="{{ asset('css/parcel-satellite-modal.css') }}?v={{ @filemtime(public_path('css/parcel-satellite-modal.css')) ?: 1 }}">
 <link rel="stylesheet" href="{{ asset('css/parcel-crop-modal.css') }}?v={{ @filemtime(public_path('css/parcel-crop-modal.css')) ?: 1 }}">
+<link rel="stylesheet" href="{{ asset('css/parcel-map-insights.css') }}?v={{ @filemtime(public_path('css/parcel-map-insights.css')) ?: 1 }}">
 <link rel="stylesheet" href="{{ asset('css/planted-area-editor.css') }}?v={{ @filemtime(public_path('css/planted-area-editor.css')) ?: 1 }}">
 <style>
   /* Adjusted map height: shorter than before */
@@ -874,6 +875,10 @@
   <div class="parcel-scope-strip" role="status">
     <span class="parcel-scope-dot" aria-hidden="true"></span>
     <div><strong>Map scope: {{ $mapWorkspaceName }}</strong><small>{{ number_format($mapMappedFarmerCount) }} mapped farmers · {{ number_format($mapPlotCount) }} parcel {{ Str::plural('boundary', $mapPlotCount) }} · {{ number_format($mapAreaHa, 2) }} ha mapped</small></div>
+    <button type="button" class="parcel-expand-toggle" id="mapExpandBtn" aria-pressed="false" aria-controls="farmersMapModule" title="Show the map and parcel panel across the whole screen (Esc to exit)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>
+      <span data-expand-label>Expand map</span>
+    </button>
     <a href="#farmerDirectory">Back to registry</a>
   </div>
 
@@ -919,6 +924,7 @@
           <span>Municipality boundary</span>
         </label>
         <label class="map-toggle"><input type="checkbox" id="togglePlots" checked><span>Parcels</span></label>
+        @include('farmers.partials.water-sources-layer')
         <button
           type="button"
           class="btn btn-soft btn-sm"
@@ -1400,6 +1406,7 @@
 
 @include('farm_plots._satellite_dialog')
 @include('farm_plots._crop_modal')
+@include('farmers.partials.map-insights')
 
 <script>
   window.__municipalityGeofenceData = @json($mapMunicipalityBoundaries->values());
@@ -2065,6 +2072,51 @@
     #farmersMapModule .map-hint {display:none}
     #farmersMapModule .parcel-scope-strip {flex-wrap:wrap}
     #farmersMapModule .parcel-scope-strip > div {min-width:0;overflow-wrap:anywhere}
+  }
+
+  /* Expanded map: the workspace fills the screen; the scope bar stays on top with the exit control. */
+  #farmersMapModule .parcel-expand-toggle {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 10px;
+    border: 1px solid #1b6b3f; border-radius: 7px; color: #fff; background: #1f6f43;
+    font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  }
+  #farmersMapModule .parcel-expand-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #farmersMapModule .parcel-expand-toggle:hover { background: #18583a; }
+  #farmersMapModule .parcel-expand-toggle:focus-visible { outline: 3px solid #f2c94c; outline-offset: 2px; }
+  #farmersMapModule.is-map-expanded {
+    position: fixed; inset: 0; z-index: 1300; margin: 0; max-width: none; border-radius: 0;
+    overflow: auto; overscroll-behavior: contain; background: #fff;
+  }
+  #farmersMapModule.is-map-expanded .parcel-workspace-header,
+  #farmersMapModule.is-map-expanded .parcel-workspace-shortcuts { display: none; }
+  #farmersMapModule.is-map-expanded .parcel-scope-strip { position: sticky; top: 0; z-index: 30; min-height: 52px; }
+  #farmersMapModule.is-map-expanded .farmers-map-main { scroll-margin-top: 52px; min-height: calc(100vh - 52px); min-height: calc(100dvh - 52px); }
+  /* The fixed 720/600 px heights above are !important, so the expanded size must be too. */
+  #farmersMapModule.is-map-expanded .farmers-map-stage,
+  #farmersMapModule.is-map-expanded .farmers-map,
+  #farmersMapModule.is-map-expanded #farmersMap { height: calc(100dvh - 52px) !important; min-height: 360px !important; }
+  #farmersMapModule.is-map-expanded .farmer-details-panel { height: calc(100dvh - 52px); max-height: none; overflow: auto; }
+  body.has-expanded-map { overflow: hidden; }
+  @media (max-width: 1200px) {
+    /* The panel follows the map; the map still fills the first screen. */
+    #farmersMapModule.is-map-expanded .farmers-map-stage,
+    #farmersMapModule.is-map-expanded .farmers-map,
+    #farmersMapModule.is-map-expanded #farmersMap { height: calc(100dvh - 96px) !important; }
+    #farmersMapModule.is-map-expanded .farmer-details-panel { height: auto; }
+  }
+  @media (max-width: 700px) {
+    /* One compact bar on phones so the map starts near the top. */
+    #farmersMapModule.is-map-expanded .parcel-scope-strip { flex-wrap: nowrap; padding: 6px 10px; }
+    #farmersMapModule.is-map-expanded .parcel-scope-strip small,
+    #farmersMapModule.is-map-expanded .parcel-scope-dot { display: none; }
+    #farmersMapModule.is-map-expanded .parcel-scope-strip strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #farmersMapModule.is-map-expanded .parcel-scope-strip a { display: none; }
+    #farmersMapModule.is-map-expanded .farmers-map-stage,
+    #farmersMapModule.is-map-expanded .farmers-map,
+    #farmersMapModule.is-map-expanded #farmersMap { height: calc(100dvh - 60px) !important; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #farmersMapModule .parcel-expand-toggle { transition: background-color .15s ease; }
   }
 </style>
 @endpush

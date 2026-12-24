@@ -10,6 +10,7 @@
     <div><div class="module-eyebrow">{{ auth()->user()->scopeLabel() }} · Climate readiness</div><h1>El Niño readiness</h1><p>See where dry conditions need attention, review the evidence, and plan a field check.</p></div>
     <div class="module-actions">
       <a class="module-button" href="{{ route('dashboard') }}">Office dashboard</a>
+      <a class="module-button" href="{{ route('evidence-methods.show') }}">Methods &amp; thresholds</a>
       @if($installed)
         @can('create', \App\Models\ClimateRiskAssessment::class)
           <a class="module-button module-button-primary" href="{{ route('climate-risk.create', ['municipality_id' => $selected?->id]) }}">Record an assessment</a>

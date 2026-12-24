@@ -7,6 +7,7 @@
   <title>Satellite field check | AgriLGU</title>
   @include('partials.operations-ui-styles')
   <link rel="stylesheet" href="{{ asset('css/parcel-satellite.css') }}?v={{ @filemtime(public_path('css/parcel-satellite.css')) ?: 1 }}">
+  <link rel="stylesheet" href="{{ asset('css/parcel-satellite-timeline.css') }}?v={{ @filemtime(public_path('css/parcel-satellite-timeline.css')) ?: 1 }}">
   <style>
     html, body { margin: 0; min-height: 100%; background: var(--ui-bg); }
     body { padding: 18px; box-sizing: border-box; font-family:var(--ui-font); }

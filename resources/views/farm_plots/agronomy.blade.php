@@ -3,6 +3,7 @@
 @push('styles')
   @include('partials.operations-ui-styles')
   <link rel="stylesheet" href="{{ asset('css/parcel-agronomy.css') }}?v={{ filemtime(public_path('css/parcel-agronomy.css')) }}">
+  <link rel="stylesheet" href="{{ asset('css/parcel-satellite-timeline.css') }}?v={{ @filemtime(public_path('css/parcel-satellite-timeline.css')) ?: 1 }}">
 @endpush
 @php
   $dateLabel = fn($date) => $date ? \Carbon\CarbonImmutable::parse($date)->format('M j, Y') : 'Not recorded';
@@ -83,17 +84,28 @@
         @endphp
         <article class="ag-satellite-card"><h3>{{ $series['label'] }}</h3><span class="ag-meta">{{ $series['label_status'] }}</span><p>{{ $series['detail'] }}</p>
           @if(count($points))
-            <figure class="ag-chart"><svg viewBox="0 0 560 185" role="img" aria-label="{{ strtoupper($series['index']) }} saved readings; exact dates and values in the table below">
-              @foreach([$chartMax, ($chartMin + $chartMax) / 2, $chartMin] as $tickIndex => $tick)<line class="ag-grid-line" x1="43" x2="540" y1="{{ 18 + $tickIndex * 65 }}" y2="{{ 18 + $tickIndex * 65 }}"/><text x="33" y="{{ 22 + $tickIndex * 65 }}" text-anchor="end">{{ number_format((float) $tick, 1) }}</text>@endforeach
-              @foreach($points as $point)
-                @php
-                  $pointX = $lastTime > $firstTime ? 48 + (strtotime($point['date']) - $firstTime) / ($lastTime - $firstTime) * 484 : 290;
-                  $pointY = 148 - ((float) $point['mean'] - $chartMin) / ($chartMax - $chartMin) * 130;
-                @endphp
-                <circle class="ag-dot" cx="{{ number_format($pointX, 2, '.', '') }}" cy="{{ number_format($pointY, 2, '.', '') }}" r="5"><title>{{ $dateLabel($point['date']) }}: {{ number_format((float) $point['mean'], 3) }}</title></circle>
-              @endforeach
-              <text x="43" y="175">{{ $dateLabel($points[0]['date']) }}</text>@if(count($points) > 1)<text x="540" y="175" text-anchor="end">{{ $dateLabel($points[count($points) - 1]['date']) }}</text>@endif
-            </svg><figcaption>Each dot is one saved reading. Missing days have no reading.</figcaption></figure>
+            <div data-satellite-timeline="{{ $series['index'] }}">
+              <figure class="ag-chart"><svg viewBox="0 0 560 185" role="img" aria-label="{{ strtoupper($series['index']) }} saved readings; exact dates and values in the table below">
+                @foreach([$chartMax, ($chartMin + $chartMax) / 2, $chartMin] as $tickIndex => $tick)<line class="ag-grid-line" x1="43" x2="540" y1="{{ 18 + $tickIndex * 65 }}" y2="{{ 18 + $tickIndex * 65 }}"/><text x="33" y="{{ 22 + $tickIndex * 65 }}" text-anchor="end">{{ number_format((float) $tick, 1) }}</text>@endforeach
+                @foreach($points as $point)
+                  @php
+                    $pointX = $lastTime > $firstTime ? 48 + (strtotime($point['date']) - $firstTime) / ($lastTime - $firstTime) * 484 : 290;
+                    $pointY = 148 - ((float) $point['mean'] - $chartMin) / ($chartMax - $chartMin) * 130;
+                  @endphp
+                  <circle class="ag-dot" cx="{{ number_format($pointX, 2, '.', '') }}" cy="{{ number_format($pointY, 2, '.', '') }}" r="5"><title>{{ $dateLabel($point['date']) }}: {{ number_format((float) $point['mean'], 3) }}</title></circle>
+                @endforeach
+                <text x="43" y="175">{{ $dateLabel($points[0]['date']) }}</text>@if(count($points) > 1)<text x="540" y="175" text-anchor="end">{{ $dateLabel($points[count($points) - 1]['date']) }}</text>@endif
+              </svg><figcaption>Each dot is one saved reading. Missing days have no reading.</figcaption></figure>
+            </div>
+            <script type="application/json" data-satellite-timeline-data>{!! json_encode([
+              'index' => $series['index'],
+              'label' => $series['label'],
+              'points' => array_map(static fn (array $pt): array => [
+                'date' => $pt['date'],
+                'mean' => (float) $pt['mean'],
+                'valid_pixels' => isset($pt['valid_pixels']) ? (int) $pt['valid_pixels'] : null,
+              ], $points),
+            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
             <details><summary>Exact dates and values</summary><div class="module-table-scroll"><table class="module-table"><thead><tr><th scope="col">Picture date</th><th scope="col">Average {{ strtoupper($series['index']) }}</th><th scope="col">Usable pixels</th></tr></thead><tbody>@foreach($points as $point)<tr><th scope="row">{{ $dateLabel($point['date']) }}</th><td>{{ number_format((float) $point['mean'], 3) }}</td><td>{{ isset($point['valid_pixels']) ? number_format((int) $point['valid_pixels']) : 'Not recorded' }}</td></tr>@endforeach</tbody></table></div></details>
           @endif
         </article>
@@ -120,6 +132,10 @@
       <p class="ag-note">{{ $suitability['limits'] }}</p>
     </div>
   </section>
+
+  {{-- Reference panels for the already-authorized parcel; each partial is optional and self-contained. --}}
+  @includeIf('farm_plots.partials.soil-reference', ['plot' => $plot])
+  @includeIf('farm_plots.partials.irrigation-access', ['plot' => $plot])
 
   @if($canEdit)
   <section class="module-panel" id="recordFieldCheck" aria-labelledby="recordFieldCheckTitle">
@@ -189,6 +205,9 @@
       </ul></details>
     </li>@empty<li class="ag-history-entry ag-note">No field checks have been saved for this parcel yet.</li>@endforelse</ol><div class="ag-history-pagination">{{ $history->links() }}</div>
   </details>
-  <details class="module-panel ag-details ag-method"><summary>How to use these checks</summary><div class="ag-body"><p>Crop suitability compares recorded evidence with broad crop requirements. It is an initial screening for an agricultural officer to review before planting decisions.</p><p>Rice means an irrigated lowland rice system in this guide. A crop may need a different variety, management method or local assessment. Unknown evidence stays unknown.</p><p>Field-check guidance combines dated field observations with available rainfall and satellite evidence. Harvest, growth stage, irrigation, clouds and other field conditions can explain a change in greenness or vegetation water.</p><ul>@foreach($suitability['sources'] ?? [] as $source)<li><a href="{{ $source['url'] }}" target="_blank" rel="noopener noreferrer">{{ $source['label'] }}</a></li>@endforeach</ul><p class="ag-note">Profile reference: {{ $suitability['profile_version'] }}. Mapped parcel size does not measure planted crop area.</p></div></details>
+  <details class="module-panel ag-details ag-method"><summary>How to use these checks</summary><div class="ag-body"><p>Crop suitability compares recorded evidence with broad crop requirements. It is an initial screening for an agricultural officer to review before planting decisions.</p><p>Rice means an irrigated lowland rice system in this guide. A crop may need a different variety, management method or local assessment. Unknown evidence stays unknown.</p><p>Field-check guidance combines dated field observations with available rainfall and satellite evidence. Harvest, growth stage, irrigation, clouds and other field conditions can explain a change in greenness or vegetation water.</p><ul>@foreach($suitability['sources'] ?? [] as $source)<li><a href="{{ $source['url'] }}" target="_blank" rel="noopener noreferrer">{{ $source['label'] }}</a></li>@endforeach</ul><p class="ag-note">Profile reference: {{ $suitability['profile_version'] }}. Mapped parcel size does not measure planted crop area.</p><p><a href="{{ route('evidence-methods.show') }}">Methods &amp; thresholds</a> lists every rule, value and source used on this page.</p></div></details>
 </div>
+@push('scripts')
+  <script src="{{ asset('js/parcel-satellite-timeline.js') }}?v={{ @filemtime(public_path('js/parcel-satellite-timeline.js')) ?: 1 }}" defer></script>
+@endpush
 @endsection

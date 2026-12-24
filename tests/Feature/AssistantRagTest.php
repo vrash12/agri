@@ -298,6 +298,21 @@ final class AssistantRagTest extends TestCase
         ];
     }
 
+    public function test_report_and_map_guidance_retrieve_their_own_reviewed_passage_for_office_roles_only(): void
+    {
+        foreach (['period-reports' => 'period-reports', 'map-assistant' => 'map-assistant'] as $topic => $passage) {
+            $evidence = app(AssistantKnowledge::class)->retrieve($this->staff, $topic, OfficeAssistant::TOPICS[$topic]['question']);
+            $this->assertSame($passage, $evidence['passages'][0]['id']);
+            $this->assertNotContains('farmer-registry', array_column($evidence['passages'], 'id'));
+            try {
+                app(AssistantKnowledge::class)->retrieve($this->user(User::ROLE_PROVINCIAL_VET), $topic, OfficeAssistant::TOPICS[$topic]['question']);
+                $this->fail('Veterinary accounts must not retrieve '.$topic.' guidance.');
+            } catch (AssistantUnavailable) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
     public function test_a_real_corpus_source_outside_the_retrieved_topic_cannot_validate_an_answer(): void
     {
         $other = app(AssistantKnowledge::class)->retrieve($this->staff, 'animals', OfficeAssistant::TOPICS['animals']['question']);

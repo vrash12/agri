@@ -205,6 +205,28 @@ class AssistantBarangayReportTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_natural_whole_area_phrasings_reach_the_breakdown_but_filters_still_clarify(): void
+    {
+        $resolver = app(AssistantIntentResolver::class);
+        foreach (['How many farmers do we have in each barangay?', 'How many farmers are in each barangay?', 'How many farmers are there per barangay?',
+            'Number of farmers per barangay', 'The total number of farmers by barangay', 'Break down farmers by barangay',
+            'Ilang magsasaka ang nasa bawat barangay?', 'Farmers per barangay in our municipality'] as $question) {
+            $this->assertSame('barangays', $resolver->resolve($question, [], 'farmers', 2026)['task'], $question);
+        }
+        // One named place, a demographic or crop filter, a ranking or another area never widens to the breakdown.
+        foreach (['How many farmers are in Barangay Pance?', 'Number of female farmers per barangay', 'Number of corn farmers per barangay',
+            'How many farmers are there per barangay in Anao?', 'Which barangay has the most farmers?', 'Number of farmers per barangay and Anao'] as $question) {
+            $this->assertSame('clarification', $resolver->resolve($question, [], 'farmers', 2026)['task'], $question);
+        }
+
+        $this->seedOwnRecords();
+        $this->actingAs($this->staff)->postJson(route('assistant.message'), ['message' => 'How many farmers do we have in each barangay?', 'module' => 'farmers'])
+            ->assertOk()->assertJsonPath('source', 'records')->assertJsonPath('report', 'barangays')
+            ->assertSee('San Isidro: 3 farmers')->assertDontSee('ForeignBarangaySecret');
+        OfficeHelpAgent::assertNeverPrompted();
+        Http::assertNothingSent();
+    }
+
     public function test_named_barangay_and_veterinary_requests_clarify_without_reading_farmers(): void
     {
         $this->seedOwnRecords();

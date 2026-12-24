@@ -131,6 +131,9 @@
       <details class="assistant-about">
         <summary>About your guide</summary>
         <p>Your chosen character is AgriLGU’s digital farm guide, not a person or an official decision-maker. Reviewed agriculture and system guidance uses AI. Unrelated questions are outside this guide’s scope. Office records stay in AgriLGU; only general help topics and reviewed guides are sent to the AI provider. Your guide cannot edit or approve records.</p>
+        @unless($assistantVeterinary)
+          <p>Ask “Summarize all records in my scope” for an office overview. For one person, type “Find farmer” and their name or AgriLGU ID, choose the matching record, then ask “Show all their records”. Replies show saved data, reporting periods and source links within your account’s area.</p>
+        @endunless
       </details>
     </form>
   </dialog>

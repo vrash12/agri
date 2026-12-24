@@ -44,6 +44,8 @@
   .lgu-set-tile img{width:100%;height:100%;object-fit:contain}
   .lgu-set-tile-cover{width:240px;height:135px;padding:0;background:var(--ui-surface-subtle)}
   .lgu-set-tile-cover img{object-fit:cover}
+  .lgu-set-tile-signature{width:240px;height:96px;padding:8px;background:#fff}
+  .lgu-set-subhead{margin:18px 0 10px;color:var(--ui-text);font-size:15px;font-weight:700}
   .lgu-set-tile .lgu-icon{width:28px;height:28px;margin:0 auto 6px;color:var(--ui-control-border)}
   .lgu-set-picker{display:flex;flex-direction:column;gap:12px;min-width:0}
   .lgu-set .module-dropzone{position:relative;flex-wrap:wrap}
@@ -100,7 +102,9 @@
   .lgu-issuer-logo .lgu-icon{color:var(--ui-control-border)}
   .lgu-issuer-office{display:block;color:var(--ui-brand-dark);font-size:12px;font-weight:700;line-height:1.25;text-transform:uppercase;overflow-wrap:anywhere}
   .lgu-issuer-place{display:block;margin-top:2px;color:var(--ui-text-muted);font-size:12px}
-  .lgu-issuer-sign{margin:4px 12px 12px;padding-top:22px;text-align:center}
+  .lgu-issuer-sign{position:relative;margin:4px 12px 12px;padding-top:26px;text-align:center}
+  .lgu-issuer-signature{position:absolute;left:18%;right:18%;top:0;height:30px;pointer-events:none}
+  .lgu-issuer-signature img{width:100%;height:100%;object-fit:contain;object-position:center bottom;mix-blend-mode:multiply}
   .lgu-issuer-sign strong{display:block;padding-top:4px;border-top:1px solid var(--ui-text);font-size:12px;text-transform:uppercase;overflow-wrap:anywhere}
   .lgu-issuer-sign span{display:block;color:var(--ui-text-muted);font-size:12px}
   .lgu-issuer-sign[hidden]{display:none}
@@ -133,6 +137,7 @@
     .lgu-set .module-form-field{grid-column:1/-1}
     .lgu-set-media{grid-template-columns:1fr}
     .lgu-set-tile-cover{width:100%;height:auto;aspect-ratio:16/9}
+    .lgu-set-tile-signature{width:100%;max-width:320px}
     .lgu-set-address{flex-direction:column}
     .lgu-set-address>span{padding:6px 10px}
     .lgu-set .module-form-body{padding:16px}
