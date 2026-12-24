@@ -23,6 +23,7 @@ Artisan commands and route names remain the application/persistence adapters.
 | `Climate` | Office climate assessments, source readings, satellite summaries/budgets, Sentinel processing, weather and CHIRPS clients |
 | `Assistant` | Identity, intent, conversation/context, reviewed knowledge retrieval, grounded help, provider budget and the help-generation agent |
 | `Reporting` | Dashboard aggregates and authorized local Assistant reports across the existing shared read models |
+| `Messaging` | Farmer ↔ municipal office conversations, read markers and LGU announcements (December 7, local; declared dependency `Farmers\Application\FarmerIdentifier`). See [messaging](FARMER_LGU_MESSAGING.md) |
 
 Each module exposes application services under `App\Modules\<Module>\Application`.
 Provider-specific weather/CHIRPS clients and the AI agent live in their owning
@@ -33,7 +34,8 @@ small explicit set of existing cross-module APIs; architecture tests enforce it.
 
 `app/Support` now contains only shared platform capabilities: AuditTrail, Cdn,
 ConcurrentWrite, CsvExport, DatabaseBackup, GeoGeometry, LocalTime,
-MunicipalityAccess, ProviderUsage and RegionSupervision. Domain workflows must
+MunicipalityAccess, PointInPolygon, ProviderUsage, RegionSupervision and
+ReportDateSql. Domain workflows must
 not accumulate there again. Namespace moves update every repository consumer,
 including views, seeders, policies and isolated tests; no compatibility aliases
 or duplicate implementations are maintained.

@@ -2,6 +2,71 @@
 
 Status: deployed October 25, 2026 in runtime `cdbc85c`; see [the verified release](OPERATIONAL_RELEASE_2026_10_25.md). Local test checkpoints and remaining acceptance limits are retained below.
 
+## Expanded scoped records — November 25, 2026 (local, not deployed)
+
+The assistant reads more supported operational sources through fixed, authorized
+local queries. “Read all our LGU records” and “Summarize all records in my scope”
+return an eleven-source overview, including active office profile/publication
+coverage, saved field checks by crop year and office climate assessments by
+observation year. Climate records can be updated by staff: their coverage is not a
+historical event archive, live forecast or diagnosis.
+
+“Tell me about farmer Juan Dela Cruz”, “Show the full record of farmer Juan Dela
+Cruz” and “Ipakita ang buong tala ni Juan Dela Cruz” use the existing literal
+name/ID lookup. Names return up to six signed choices, and selecting a match is
+required before follow-ups. A complete canonical ID may resolve directly.
+“Show all their records” then combines these sources:
+
+| Source | What the selected-farmer reply reads |
+| --- | --- |
+| Farmer registry | Name/system ID, office, declared area, farm location/ecosystem; RSBSA/FFRS presence only |
+| Parcels and crops | Saved parcel count/area and crop types for the chosen crop year |
+| Assistance and harvests | Same-LGU linked records for the chosen year; units remain separate, with explicit incomplete/undated and first-ten-group caveats |
+| Retained workbook | Linked Active, Outside LGU, Delisted and unknown-status row counts; rows are not distinct people |
+| Cooperatives | Same-LGU membership count and at most five cooperative names with a remainder notice |
+| Machinery | Direct farmer assignments and saved availability; cooperative membership does not assign its equipment to a member |
+| Field checks | Valid linked saved observations and latest recorded follow-up status per parcel/season; earlier boundary context can remain in history, so these are not current-condition or overdue-work findings |
+
+`AssistantFarmerDetails` re-reads farmer ownership before reading linked records.
+Even System Owners cannot join a selected farmer to a different municipality's
+release, crop, workbook row, cooperative, machinery or field check. Plot ownership
+must match the recorded farmer. Optional missing tables/columns are labeled
+unavailable, and unrecognized statuses are disclosed. Current profile/relationship
+data never become historical just because annual activity uses a chosen year.
+
+The scope overview uses `AssistantScopeRecords`; all source policies are checked
+before operational reads. Veterinary accounts keep Animal Health-only access.
+Visitor, evaluator, inactive and unassigned accounts do not gain farmer access.
+Existing encrypted references, stale-choice handling, rate limits and audit
+metadata remain unchanged. The chat renders at most twelve application-owned
+source links, retaining same-origin validation, and six limitations.
+
+This is not arbitrary SQL, a database dump or a model trained on LGU records.
+Contacts, birth dates, official registry-reference values, credentials, account
+contents, audit logs, raw workbook payloads, notes and files are excluded. Animal
+Health owner names cannot establish a farmer link. Satellite observations remain
+in the existing context-validated parcel workflow, not this database summary.
+Private questions, responses and records never enter external inference or help
+caches. Large result sets use aggregate counts and bounded lists; source pages
+retain access to full authorized details.
+
+Release the new Reporting services, changed Assistant/Reporting PHP, shared chat
+view and `public/js/office-assistant.js` together. Rebuild optimized autoloading and
+view/route caches through the existing deployment procedure. No migration,
+environment change, data import, paid request or general-cache clear is required.
+Production has not been changed for this enhancement.
+
+Verification: 1,260 Assistant/architecture PHP tests passed with 11,724 assertions;
+all 381 JavaScript tests passed. New cases cover natural lookup and signed
+selection, current/annual follow-ups, municipal/provincial/regional/owner scopes,
+invalid cross-LGU relationships, unavailable sources, private-field exclusion,
+provider isolation and bounded responses. A separate synthetic MariaDB transaction
+verified the full farmer/overview queries and JSON follow-up grouping, then rolled
+back every fixture; both reads together took 1.074 seconds locally (not a load
+benchmark). Pint, Blade compilation, route inspection and diff checks passed.
+No live provider request, production mutation, physical-device check or staff
+acceptance was performed for this change.
+
 ## Natural, direct record replies — November 25, 2026 (local, not deployed)
 
 Record replies now open with one or two plain sentences that answer the question
@@ -66,7 +131,7 @@ records. Counts are calculated again for each request; they are not cached help.
 
 | Ask | Data and meaning |
 | --- | --- |
-| Summarize our LGU records for 2026 | Eight modules: registry/mapping, assistance, harvests, Animal Health, retained workbook rows, seasonal crops, cooperatives and machinery |
+| Summarize our LGU records for 2026 | Eleven source groups with the local November 25 expansion: registry/mapping, assistance, harvests, Animal Health, retained workbook rows, seasonal crops, cooperatives, machinery, LGU setup, saved field checks and climate-report coverage |
 | Summarize registry sections | Retained active, Outside LGU, Delisted and unrecognized-status rows; these are rows, not distinct people |
 | Show outside LGU records | Outside LGU rows, valid same-LGU links and distinct linked farmers; outside addresses do not transfer ownership |
 | Show delisted rows | Retained Delisted rows only; stale farmer links do not establish active registrations |
@@ -112,7 +177,7 @@ and concurrent edits can affect their completeness. Several aggregates run as
 separate reads, not a single point-in-time database snapshot.
 
 The chat shows a keyboard-accessible Sources and coverage disclosure, at most
-eight source links and bounded limitations. The renderer accepts only same-origin
+twelve source links and bounded limitations. The renderer accepts only same-origin
 links, rejects credentials and unsafe protocols, and renders text without HTML.
 Starter cards preserve drafts and stage an editable prompt. Stop checking cancels
 the browser request and offers Retry; late responses cannot replace a newer request.

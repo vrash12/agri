@@ -1,5 +1,7 @@
 # Assistant retrieval and grounded help
 
+December 7 local follow-up (not deployed): two office-only passages, `period-reports` and `map-assistant`, add canonical topics for the Reports archive/municipality comparison and the map question/field-visit priority tools. The corpus is 46 passages / 43 topics (about 66 KB), inside the unchanged 48-entry/80 KiB/3-passage/7,000-character limits. Veterinary accounts cannot retrieve either topic. See [Office Assistant](OFFICE_ASSISTANT.md).
+
 October 24 local follow-up (not deployed): [LGU record retrieval and UX](ASSISTANT_LGU_RECORDS.md) adds fresh local operational coverage and explicit source evidence without sending private records to a provider. Help retrieval now has 44 passages / 41 topics within the existing 48-entry/80KiB/3-passage/7000-character limits. Generation and cache validation require citation of the first, primary retrieved passage. This strengthens provenance selection; it is not semantic entailment or a guarantee against hallucinations. Earlier corpus counts below are historical.
 
 October 20 Assistant update (deployed in runtime `80166f4`): reviewed general agriculture

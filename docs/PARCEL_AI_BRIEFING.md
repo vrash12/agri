@@ -1,6 +1,22 @@
 # Parcel summary and AI crop advice
 
-Release status: deployed in `43e9b9b` on November 25. See [verification and remaining limits](NOVEMBER24_RELEASE_2026_11_25.md). Local-only descriptions below are historical implementation checkpoints.
+November 25 follow-up (local, not deployed): the existing advice POST accepts an
+optional strict `purpose`: `crop_care` (default), `field_visit`, or
+`explain_signals`. Only the app-owned purpose question changes; the provider still
+receives the same seven allowlisted categories and reviewed reference passages.
+The response echoes the purpose, the cache separates it, and redacted audit
+metadata records it. The two new purposes require the current crop year. The GIS
+dialog exposes these choices and a separate local side-by-side comparison. See
+[the purpose and comparison contract](GIS_MAP_ASSISTANT.md#additional-advice-purposes-and-parcel-comparison).
+
+November 25 GIS extension (local, not deployed): the same saved-evidence briefing
+and explicit category-only advice are now accessible through **Explain this
+parcel** on the map. The new private GET returns presentation fields only and
+never requests a provider. The GIS dialog labels independent evidence dates and
+disables its advice button for noncurrent years; the existing full guidance page
+and advice endpoint are unchanged. See [GIS extension](GIS_MAP_ASSISTANT.md).
+
+The earlier full-page briefing was deployed in `43e9b9b` on November 25. See [verification and remaining limits](NOVEMBER24_RELEASE_2026_11_25.md). Local-only descriptions below are historical implementation checkpoints, not the deployment status of the GIS extension above.
 
 Status: local, not deployed (owner-approved November 24, 2026). No migration,
 dependency, environment setting or account change is required.

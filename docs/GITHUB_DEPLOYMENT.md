@@ -1,9 +1,28 @@
 # GitHub-to-Hostinger deployment
 
+## Prepared December feature release — December 24, 2026 (not deployed)
+
+Messaging, soil maps, water sources, the methods page, card signatures and the design
+refresh are committed and tested, with four additive migrations. Follow
+[the release steps](FEATURE_RELEASE_2026_12_24.md); installation needs owner approval.
+
 ## Verified sign-in page release — December 24, 2026
 
 Runtime `a9f1483`: view, stylesheet and one new image only; no migration or configuration
 change. See [the receipt](SIGN_IN_RELEASE_2026_12_24.md).
+
+## Production fixes — December 7, 2026
+
+Production stayed on `3ea2ade`. On the owner's instruction, two live problems were
+fixed in place, each after a private backup:
+- The Ramos barangay reference file was re-checked-out with LF line endings, fixing
+  the El Niño risk map 500.
+- The missing `2026_09_27_000100_add_visitor_mode_to_users` migration was applied by
+  explicit path, ending 492 failed climate refreshes.
+
+The matching code hardening (CRLF-tolerant checksum, map overlay fallback) is local
+and still needs a normal GitHub release. See the
+[receipt](PRODUCTION_FIX_2026_12_07.md).
 
 ## Primary production domain — October 27, 2026
 

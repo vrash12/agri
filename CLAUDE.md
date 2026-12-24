@@ -15,6 +15,25 @@ pending-state UX, crop-editor correction and Ramos farmer-card changes are
 covered by the release receipt in `docs/GITHUB_DEPLOYMENT.md`. No migration,
 account operation, environment change or operational data write ran.
 
+## Prepared December feature release — December 24, 2026 (not deployed)
+
+Every "pending local" December section below is committed together and prepared in
+[docs/FEATURE_RELEASE_2026_12_24.md](docs/FEATURE_RELEASE_2026_12_24.md), with four additive
+migrations by explicit path. The farmer mobile API stays disabled. Do not edit
+`app/Support/GeoGeometry.php` for unrelated helpers: its hash is part of the saved
+satellite-history key. Pushing and installing need explicit owner authorization.
+
+## Pending local signatory signature on farmer cards — December 22, 2026
+
+Owner decision (December 22): each LGU uploads its farmer-card signatory's signature in LGU
+settings and cards place it on the back automatically; the cardholder still signs in ink.
+Uploads need the signatory's stated consent, are re-encoded (white ground, trimmed, no
+metadata), stored privately, served only to office accounts that can open that LGU, never
+published, and removed when the signatory's name changes. Change the card box in both CSS
+and canvas. Local and not deployed; release needs the additive migration
+`2026_12_22_000100_add_signatory_signature_to_municipality_profiles.php` by explicit path
+after a verified backup. See `docs/LGU_SIGNATORY_SIGNATURE.md`.
+
 ## Pending local reporting and harvest follow-up — November 24, 2026
 
 Owner decisions (November 24): automated reports are an in-app archive (on-demand
@@ -37,6 +56,28 @@ local briefing plus an explicit OpenAI crop-advice button that sends only seven
 allowlisted categories under the shared allowance/cache
 (`docs/PARCEL_AI_BRIEFING.md`). Phone card layouts cover farmer history, audit trail
 and Backup Folder. All local and not deployed.
+
+## Pending local farmer ↔ LGU messaging — December 7, 2026
+
+Owner decisions (December 7): farmers message only their own municipal agriculture
+office from the portal and the Expo app; only that municipality's active Municipal
+Staff/Head read and answer (oversight, veterinary, evaluator and visitor accounts are
+denied); notifications are in-app only (no SMS, email or push); offices may publish
+municipality-wide announcements. Message bodies never enter audit records, logs,
+caches or AI providers. Local and not deployed; release needs the additive migration
+`2026_12_07_000100_create_farmer_messaging_tables.php` by explicit path after a
+verified backup. See `docs/FARMER_LGU_MESSAGING.md`.
+
+## Pending local soil, water and methods follow-up — December 10, 2026
+
+Owner decisions (December 10): System Owner/Super Administrators upload soil and
+land-suitability map layers (BSWM-ready) shown as labelled references on parcel crop
+guidance; staff record water sources/irrigation facilities with machinery-identical
+edit rights, a parcel-map layer and parcel coverage; a printable methods & thresholds
+page generated from live config with a satellite-warning confirmation count. Local
+and not deployed; needs the two additive December 10 migrations by explicit path after
+a verified backup. See `docs/SOIL_REFERENCE_LAYERS.md`, `docs/WATER_SOURCES.md`,
+`docs/EVIDENCE_METHODS.md`.
 
 ## Pending local Assistant awareness improvement — October 12, 2026
 

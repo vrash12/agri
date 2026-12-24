@@ -41,3 +41,7 @@ This creates an empty additive table and does not modify existing office, farmer
 Focused fixtures cover permitted/scoped roles, denied foreign offices, validation, uploads, stale edits, cleanup, safe logo delivery, same-named municipalities, signatory fallback and card/QR consistency. Integrated test results, targeted migrations and live preservation/acceptance checks are recorded in [the October 20 receipt](EAGRILGU_LGU_DEPLOYMENT_2026_10_20.md). No live office profile or logo was populated during deployment.
 
 Back up the profile table and private `lgu-logos` files together. Rollback first withdraws dependent routes/code; dropping the table discards configured profiles. A database-only backup does not contain logo bytes.
+
+## Signatory signature (December 22, 2026; local, not deployed)
+
+The same page can store the card signatory's signature for the back of farmer cards. It follows the logo's upload, storage and stale-save rules, adds a consent tick and automatic removal when the signatory changes, and is never published. See [LGU_SIGNATORY_SIGNATURE.md](LGU_SIGNATORY_SIGNATURE.md).

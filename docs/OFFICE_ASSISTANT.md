@@ -1,5 +1,20 @@
 # Office Assistant
 
+December 7 understanding follow-up (local, not deployed). A probe of realistic office questions found everyday phrasings that clarified or were refused. These now reach the same bounded local reports:
+- **Barangay breakdown:** "How many farmers do we have in each barangay?", "Number of farmers per barangay", "Break down farmers by barangay" and "Ilang magsasaka ang nasa bawat barangay?".
+- **Own area:** "in our municipality/town/registry" is treated as the account's own area.
+- **Data quality:** "Missing FFRS", "farmers without a mapped farm" and "Which records need cleanup?" open the registry review.
+- **Lookup and mapped area:** "Look up <name>" searches for a farmer, and "How many hectares are mapped?" opens the farmer summary.
+- **Help:** "How do I add/encode a farmer?" and "Paano magdagdag ng magsasaka?" now get farmer-registry help instead of the unrelated-question refusal.
+
+Two reviewed help topics cover the November features:
+- **`period-reports`:** the Reports archive, monthly and on-demand reports, CSV/PDF and the dashboard municipality comparison.
+- **`map-assistant`:** Ask the map, the field-visit priority layer and the parcel summary with explicit AI advice.
+
+Each topic has an office-only passage. The corpus is now 46 passages / 43 topics, within the 48-entry ceiling. Data-quality requests that name another place, such as "Data quality for Anao", now clarify instead of returning the whole-area review; this closes a pre-existing gap. Named barangays, demographic or crop filters, rankings, lists, months and other areas still clarify. Tests: 1,333 Assistant-related tests passed. No migration, dependency or provider-setting change is needed.
+
+November 25 scoped expansion (local, not deployed): [expanded scoped records](ASSISTANT_LGU_RECORDS.md#expanded-scoped-records--november-25-2026-local-not-deployed) adds natural full-farmer lookups, linked farmer context, eleven-source office summaries and up to twelve source links. Records still run locally with fresh role/scope checks; no private rows enter provider prompts. No migration or provider configuration change is needed.
+
 October 24 local follow-up (not deployed): [LGU record retrieval and UX](ASSISTANT_LGU_RECORDS.md) extends local records to seven additional task IDs and eight-source overviews, adds scope/period/time/source evidence, closes unsupported-filter routing gaps and improves the shared chat. No private record ingestion into OpenAI is introduced. Help now has 44 passages / 41 topics and requires primary-source citation; earlier counts below describe historical releases.
 
 October 21 local refinement (not deployed): [agriculture scope and typing](ASSISTANT_AGRICULTURE_TYPING.md) retains agriculture-only questions and AgriLGU help, removes the proposed unrestricted mode, honors initial numbered-step requests and reveals replies gradually.

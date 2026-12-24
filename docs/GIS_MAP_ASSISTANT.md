@@ -1,6 +1,127 @@
 # Ask the map and field-visit priority layer
 
-Release status: deployed in `43e9b9b` on November 25. See [verification and remaining limits](NOVEMBER24_RELEASE_2026_11_25.md). Local-only descriptions below are historical implementation checkpoints.
+## Additional advice purposes and parcel comparison
+
+November 25 follow-up, local and not deployed. In **Explain this parcel**, staff
+can choose general crop-care checks, a field-visit checklist or an explanation of
+satellite and rainfall signals. Changing the purpose does not request a provider;
+staff must explicitly select the AI action. Responses identify their purpose.
+The seven fixed categories and privacy boundary are unchanged. The new purposes
+require the current crop year server-side. The default full-page crop-care
+contract remains compatible.
+
+`ParcelCropAdvice` selects an application-owned question and reviewed references
+for each allowed purpose. It isolates cached results by purpose and includes the
+purpose in its redacted audit metadata. Usage reservations, request coordination,
+timeouts, strict structured output, citation validation and fallback guidance
+continue to use the existing Assistant implementation. The signal explanation
+uses reviewed satellite-index and weather guidance; it cannot see imagery or
+infer a diagnosis, precise measurements or parcel-level rainfall.
+
+**Compare saved evidence** reads two parcels for the same selected year/season.
+The picker lists up to 100 other loaded parcels belonging to the selected farmer,
+with an explicit message when additional parcels are omitted. The GET
+`farm-plots.agronomy.comparison` requires both parcel view policies before any
+briefing is composed, rejects equal IDs and different LGUs, returns at most two
+presentation briefings with a 64 KiB limit, and uses private/no-store headers and
+its own 30-per-minute throttle. Unknown and unauthorized comparison IDs return
+the same unavailable response. It performs no provider call, record mutation,
+farm ranking or route optimization. AI actions refer only to the primary parcel,
+not to the combined comparison. Each source keeps its actual observation dates.
+
+Harvest briefings now accept valid direct-parcel and season-only links. A saved
+season pointer must match the parcel, its LGU and the harvest's year/season;
+farmer ownership must also agree. Contradictory links are excluded, while source
+records remain unchanged. Units remain separate and only the latest three valid
+harvest records are displayed per parcel.
+
+Release the changed PHP/routes, views and public assets together. There are no
+new migrations, dependencies, provider settings or background jobs. Production
+has not been changed.
+
+Follow-up verification on November 25: 401 focused PHP tests / 4,953 assertions
+passed, including purpose validation/cache separation, approved provider inputs,
+same-LGU authorization, unavailable/oversized comparisons, harvest-link checks
+and existing map/Assistant regressions. All 416 JavaScript tests passed. Changed
+PHP files passed Pint and syntax checks; Blade compilation, route checks,
+JavaScript syntax and `git diff --check` passed. The synthetic MariaDB run passed 15
+scenarios / 100 checks; all fixture transactions were rolled back and no provider
+was called. Browser checks used the actual dialog assets with synthetic replies:
+task changes made no request, canceled replies stayed discarded, checklists used
+numbered list elements, independent comparisons kept each parcel labeled, and
+missing crop, historical year, restricted comparison and AI-limit states were
+understandable. Escape restored focus; the narrow viewport at 358 CSS pixels had
+no horizontal overflow. This was responsive emulation, not physical-device or
+screen-reader acceptance, and generated content was mocked rather than assessed
+through a live model.
+
+## November 25 GIS assistance expansion — local, not deployed
+
+The parcel list adds **Explain this parcel**, with the existing guidance page as
+its ordinary-link fallback. The dialog reads a fresh local briefing only when
+opened: saved crop/field evidence for the map's selected year and season, latest
+independently dated satellite/rainfall evidence and recent harvest history. It
+shows missing/older evidence, source status and a suggested next action. Staff can
+open the full crop-guidance or satellite page to inspect its sources.
+
+**Ask AI for suggested checks** is a separate explicit action. It calls the
+existing `farm-plots.agronomy.advice` route, which rebuilds evidence server-side
+and sends only its seven allowlisted categories through the existing reviewed
+references, budget, cache and output validator. No farmer names, IDs, places,
+coordinates, notes, raw records or typed map questions are sent to the provider.
+Opening or switching parcels makes no paid request. GIS advice is unavailable
+when AI is disabled, no crop is recorded or a noncurrent crop year is selected.
+This does not alter the existing full-page advice endpoint's period contract.
+
+The new GET `farm-plots.agronomy.briefing` reuses the parcel view policy before
+relationships are read, validates year/season, allows 30 requests/minute and sends
+`Cache-Control: private, no-store`. Its explicit presentation response excludes
+raw models and categories and fails clearly over 32 KiB instead of dropping
+evidence. The map client renders text and safe same-origin links, prevents
+duplicate requests, and discards stale results after selection/period changes,
+close or navigation. AI advice remains general guidance, not a crop diagnosis or
+an instruction to change records.
+
+Ask-map shortcuts stage editable questions; they do not submit automatically or
+overwrite a nonempty draft. The reply identifies the interpreted period, crop and
+recorded location. Priority explanations distinguish overlapping reasons, dated
+evidence and missing evidence; no flags is not a clean bill of health. Separate
+question/layer revisions prevent old responses from replacing newer filters.
+
+The missing-harvest queries and visit-priority layer now require the harvest's
+farmer and LGU to match the parcel's current owner. If both parcel and crop-season
+links are saved, both must agree. Corrupt foreign, stale-owner or conflicting
+links cannot hide a missing-harvest flag. The priority check uses an EXISTS query
+returning only the already-authorized parcel IDs, not every matching harvest row.
+
+Deploy the changed PHP/routes, map views and scripts with the new insight CSS/JS
+together, and mirror assets to both Hostinger public directories. No migration,
+new provider configuration, automatic provider refresh or production record
+operation is required. This expansion has not been pushed or deployed.
+
+Verification on November 25: 191 focused PHP tests / 3,126 assertions passed,
+including actual farmer-workspace view renders, parcel authorization, briefing,
+map questions, satellite and field-check regressions. All 407 JavaScript tests
+passed. Pint, PHP/JavaScript syntax checks, Blade compilation, route listing and
+`git diff --check` passed. A first integrated run found and fixed a Blade JSON
+configuration parsing error before this passing run.
+
+An isolated local MariaDB 10.4.32 check exercised 15 harvest-link scenarios / 98
+checks against the migrated schema; both question results and priority flags
+passed. All synthetic fixtures were rolled back, row counts restored and zero
+provider requests made. No production database was used.
+
+Browser checks used the actual dialog partial/CSS/JavaScript with synthetic
+responses: loading/evidence, explicit mock advice as a numbered list, Escape and
+focus restoration, historical-year unavailability, permission errors and AI rate
+limits. The narrow layout was verified at an effective 398 CSS pixels with one
+evidence column and no horizontal overflow. These are desktop-browser responsive
+checks, not physical-phone or screen-reader acceptance. Live Google Maps and live
+AI provider responses were not exercised in this verification.
+
+## Previously deployed baseline
+
+The earlier map tools were deployed in `43e9b9b` on November 25. See [verification and remaining limits](NOVEMBER24_RELEASE_2026_11_25.md). Local-only descriptions below are historical implementation checkpoints, not the deployment status of the expansion above.
 
 Status: local, not deployed (November 25, 2026). No migration, dependency,
 configuration value, account operation, provider call or data write is involved.
