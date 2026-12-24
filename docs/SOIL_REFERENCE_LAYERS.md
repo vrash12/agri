@@ -1,6 +1,6 @@
 # Soil and land-suitability map layers
 
-**Status:** built locally on December 10, 2026. **Not deployed.**
+**Status:** built locally on December 10, 2026. **Deployed December 24, 2026.**
 **Owner decision (December 10, 2026):** upload soil or land-suitability maps
 (GeoJSON/KML), show each parcel's mapped soil type and suitability class next to
 staff field readings, be ready for BSWM (Bureau of Soils and Water Management)

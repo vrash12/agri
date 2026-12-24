@@ -2,7 +2,7 @@
 
 ## Additional advice purposes and parcel comparison
 
-November 25 follow-up, local and not deployed. In **Explain this parcel**, staff
+November 25 follow-up, deployed December 24, 2026. In **Explain this parcel**, staff
 can choose general crop-care checks, a field-visit checklist or an explanation of
 satellite and rainfall signals. Changing the purpose does not request a provider;
 staff must explicitly select the AI action. Responses identify their purpose.
@@ -55,7 +55,7 @@ no horizontal overflow. This was responsive emulation, not physical-device or
 screen-reader acceptance, and generated content was mocked rather than assessed
 through a live model.
 
-## November 25 GIS assistance expansion — local, not deployed
+## November 25 GIS assistance expansion — deployed December 24, 2026
 
 The parcel list adds **Explain this parcel**, with the existing guidance page as
 its ordinary-link fallback. The dialog reads a fresh local briefing only when
@@ -123,7 +123,7 @@ AI provider responses were not exercised in this verification.
 
 The earlier map tools were deployed in `43e9b9b` on November 25. See [verification and remaining limits](NOVEMBER24_RELEASE_2026_11_25.md). Local-only descriptions below are historical implementation checkpoints, not the deployment status of the expansion above.
 
-Status: local, not deployed (November 25, 2026). No migration, dependency,
+Status: deployed December 24, 2026. No migration, dependency,
 configuration value, account operation, provider call or data write is involved.
 
 ## What staff see

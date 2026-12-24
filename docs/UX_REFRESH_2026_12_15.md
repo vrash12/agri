@@ -1,6 +1,6 @@
 # Design and UX refresh — December 15, 2026
 
-Status: **committed for the [December release](FEATURE_RELEASE_2026_12_24.md), not deployed.** Presentation only: no route, permission,
+Status: **deployed December 24, 2026** in the [December release](FEATURE_RELEASE_2026_12_24.md). Presentation only: no route, permission,
 query, schema, configuration or stored record changed. It includes the December 7 work
 from branch `claude/release-2026-12-07` ([UX_REFRESH_2026_12_07.md](UX_REFRESH_2026_12_07.md)),
 applied here unchanged so there is one design, not two.

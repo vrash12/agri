@@ -1,6 +1,6 @@
 # Water sources and irrigation
 
-Status: **local, not deployed.** Owner decision of December 10, 2026:
+Status: **deployed December 24, 2026.** Owner decision of December 10, 2026:
 
 > Staff record irrigation facilities (water impounding, diversion dams, farm
 > reservoirs, tube wells) with location, status and service area on the parcel

@@ -32,7 +32,7 @@ On September 24, the owner explicitly limited live testing access to the 12 synt
 
 Not included: public self-registration, correction-request queue, farmer editing, assistance applications/eligibility decisions, SMS, digital-ID download, or central RSBSA authentication. The profile displays a local registry identifier without claiming certification.
 
-December 7, 2026 (local, not deployed): **Messages** (a private conversation with the farmer's own municipal agriculture office) and **Announcements** (the office's notices) are added as portal tabs with unread counts and an overview notice. They stay hidden until their additive migration is applied. See [messages and announcements](FARMER_LGU_MESSAGING.md).
+December 7, 2026 (deployed December 24, 2026): **Messages** (a private conversation with the farmer's own municipal agriculture office) and **Announcements** (the office's notices) are added as portal tabs with unread counts and an overview notice. They stay hidden until their additive migration is applied. See [messages and announcements](FARMER_LGU_MESSAGING.md).
 
 ## Security and performance
 

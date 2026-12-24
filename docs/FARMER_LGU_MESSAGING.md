@@ -1,6 +1,6 @@
 # Farmer ↔ LGU messages and announcements — December 7, 2026
 
-Status: **local, not committed, not deployed.** Production needs explicit owner
+Status: **deployed December 24, 2026.** Production needs explicit owner
 authorization, a verified backup and the additive migration applied by explicit
 path (see [Release](#release-and-rollback)). Until that migration exists, every
 messaging page, link, badge and API route stays hidden (404).

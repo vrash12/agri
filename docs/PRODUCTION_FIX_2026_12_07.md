@@ -28,7 +28,7 @@ in-process requests as the affected account returned 200 for `/climate-risk/map`
 (`barangays.available = true`, 9 features), `/climate-risk/create`, `/climate-risk`
 and `/municipality-boundaries`. The log recorded no new errors.
 
-**Prevention (local, not deployed).** The checksum now normalizes CRLF to LF before
+**Prevention (deployed December 24, 2026).** The checksum now normalizes CRLF to LF before
 hashing, so a CRLF checkout of the same JSON verifies while any other byte change
 still fails. The risk map now hides an unavailable barangay overlay instead of
 returning 500. Tests: `BarangayBoundaryTest` (CRLF copy passes, altered copy fails)

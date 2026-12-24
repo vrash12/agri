@@ -1,6 +1,6 @@
 # Expo farmer app — November 25, 2026
 
-Local implementation, not deployed or distributed. Expo replaces the earlier PWA draft. `mobile/farmer-app` is a separate npm package using Expo SDK 58, React Native 0.88, React 19, TypeScript and Expo Router. The existing Laravel application remains the system of record.
+The app is not built or distributed. Its server API was installed December 24, 2026 but stays disabled. Expo replaces the earlier PWA draft. `mobile/farmer-app` is a separate npm package using Expo SDK 58, React Native 0.88, React 19, TypeScript and Expo Router. The existing Laravel application remains the system of record.
 
 ## Screens
 
@@ -58,7 +58,7 @@ List responses include `data`, `page`, `next_page`, `crop_year` (parcels only) a
 - Logout/session failure removes protected screens, aborts pending record requests and invalidates late responses. Return to foreground refreshes records. A background cover hides the view at application level; OS screenshot protection is not claimed.
 - Loading, retry, error, empty and unknown states are explicit. GIS/native map integration, AI, push notifications, record editing and activation remain future mobile work; existing web workflows are unchanged. The one farmer write is a message to their own LGU office (below).
 
-## Messages and announcements — December 7, 2026 (local, not deployed)
+## Messages and announcements — December 7, 2026 (installed December 24, disabled)
 
 Home has a **Your agriculture office** card with Messages and Announcements rows and unread counts (refreshed when the farmer returns to Home); Services adds **Message my LGU** and **Announcements** shortcuts. The Messages screen is a chat thread that refreshes every 15 seconds while open and active, loads earlier messages on request and sends plain text up to 2,000 characters; the farmer sees the office name, never staff names. Announcements lists the LGU's current notices, ten per page. Opening either screen marks its items read. Sample mode shows fictional items and labels a sent message "Sample · not sent".
 

@@ -1,6 +1,6 @@
 # Methods & thresholds page
 
-Status: **local, not deployed.** Owner decision, December 10, 2026: “One printable
+Status: **deployed December 24, 2026.** Owner decision, December 10, 2026: “One printable
 page listing every rule, threshold and source behind crop suitability, satellite
 checks and El Niño readiness, for experts to review. Adds a count of how often
 satellite warnings were confirmed by later field checks. No database change.”
@@ -103,4 +103,4 @@ directories) and `tests/Feature/EvidenceMethodsTest.php`.
   refresh is on) and is lost if the boundary, owner or processing code changes.
 - Sentinel processing limits inside `SentinelImagery`/`SentinelParcel` are described
   qualitatively (see above).
-- Not browser-checked by this change; not deployed.
+- Not browser-checked when it was written.

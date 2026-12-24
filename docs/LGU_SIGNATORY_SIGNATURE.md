@@ -1,6 +1,6 @@
 # LGU signatory signature on farmer cards (December 22, 2026)
 
-**Status: local, not deployed.** Owner decision of December 22, 2026: each LGU stores the
+**Status: deployed December 24, 2026.** Owner decision of December 22, 2026: each LGU stores the
 signature of its farmer-card signatory (normally the municipal agriculturist) in its LGU
 settings, and every farmer card of that LGU places it on the back automatically. This replaces
 the earlier rule that no signature image is stored. The cardholder still signs in ink.

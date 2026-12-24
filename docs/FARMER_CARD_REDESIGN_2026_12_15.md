@@ -1,6 +1,6 @@
 # Farmer registry card redesign — December 15, 2026
 
-Status: **local, not committed, not deployed.** No migration, route, permission or stored
+Status: **deployed December 24, 2026.** No migration, route, permission or stored
 record changed. The card keeps its size (CR80), its QR link, the AgriLGU ID, the issuing
 office, seal, signatory and parcel-address rules, and the October 20 owner decision: full
 field artwork, blended logos and no white information boxes.
@@ -58,7 +58,7 @@ three `farmer-card-*.svg` files. Mirror the public files to both public director
 rebuild the view cache. Print one test card and scan it before issuing new cards. Cards
 already printed stay valid, because the ID and QR link are unchanged.
 
-## December 22 follow-up: print-safe and calmer (local, not deployed)
+## December 22 follow-up: print-safe and calmer (deployed December 24, 2026)
 
 Five independent design critiques (print production, typography, legibility, official-document
 look, and the screen experience) were merged into one plan. After building it, four reviews
@@ -129,14 +129,14 @@ Not checked: a physical print, a card printer, lamination, a real phone camera, 
 Same file set as above (the artwork version string is now `20261222-cr80-safe`). Print one
 test card at 100% and scan it before issuing. Cards already printed stay valid.
 
-## December 22 addition: stored signatory signature (local, not deployed)
+## December 22 addition: stored signatory signature (deployed December 24, 2026)
 
 By owner decision an LGU can now upload its signatory's signature in LGU settings, and the
 card back places it above the office signature line (card x 703–959, y 500–559) on the page,
 in print and in the PNG. The cardholder's line is still signed in ink. Details, rules and the
 one additive migration are in `docs/LGU_SIGNATORY_SIGNATURE.md`.
 
-## December 22 addition: LGU logo on both sides (local, not deployed)
+## December 22 addition: LGU logo on both sides (deployed December 24, 2026)
 
 The issuing office's logo was already at the top right of the front (the LGU's own logo once
 uploaded in LGU settings, otherwise the Ramos seal or the DA logo). By owner request it is now

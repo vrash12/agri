@@ -1,10 +1,10 @@
 # GitHub-to-Hostinger deployment
 
-## Prepared December feature release — December 24, 2026 (not deployed)
+## December feature release — deployed December 24, 2026
 
 Messaging, soil maps, water sources, the methods page, card signatures and the design
-refresh are committed and tested, with four additive migrations. Follow
-[the release steps](FEATURE_RELEASE_2026_12_24.md); installation needs owner approval.
+refresh are live as runtime `9771500`, with four additive migrations. See
+[the release receipt](FEATURE_RELEASE_2026_12_24.md).
 
 ## Verified sign-in page release — December 24, 2026
 

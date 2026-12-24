@@ -1,7 +1,7 @@
-# December features — release prepared December 24, 2026
+# December features — December 24, 2026 release
 
-Status: **prepared, not deployed.** Committed locally and tested on a clean copy. Nothing
-has been pushed to GitHub or installed on Hostinger. Production runs `a9f1483`.
+Status: **deployed December 24, 2026.** Runtime `9771500` is live at
+https://agri-lgu.online, installed by fast-forward from `a9f1483`.
 
 ## What goes live
 
@@ -89,13 +89,28 @@ Production uses MariaDB 12.3 with strict mode.
 - Configuration, route and view caches build; 232 routes load.
 - No file added by this release clashes with an untracked file on the server.
 
-Not tested: PHP 8.3 at runtime (the changed files were parsed for 8.3 and scanned for
-8.4-only functions), a signed-in Google map, live AI or satellite requests, physical
+Not tested: a signed-in Google map, live AI or satellite requests, physical
 phones, screen readers and a printed card.
 
-## Installation steps
+## Production receipt
 
-Needs the owner's explicit approval.
+- Private backup verified first: 28 tables, 11,597 rows, the previous public files, the
+  autoloader, caches and revision, in `~/.private/features-release-20261224`.
+- Before installing, the code was staged privately on the server under PHP 8.3.38: 87
+  changed PHP files parsed, and routes, views and configuration built.
+- Maintenance lasted 7 seconds. The environment file is unchanged and tracked files are clean.
+- 34 tables. The six new ones are empty. Among existing tables only `migrations` (28 → 32
+  receipts) and `municipality_profiles` (the new empty column) differ from the backup.
+- 29 page checks with existing accounts passed in a transaction that was rolled back, with
+  outside requests blocked. Another town's farmer record, card and parcel were refused, and
+  so were messages for provincial and system accounts. The slowest took 407 ms.
+- Public pages return 200, private pages lead to sign-in, the mobile API returns 404, and all
+  23 public assets match Git. No new application log entries.
+- Saved satellite readings are readable. No `cache:clear`, account or provider operation ran.
+- Not done: a real sign-in in a browser, a sent message, or a signature or soil map upload on
+  the live site.
+
+## Installation steps followed
 
 1. Fetch GitHub, confirm `main` is still at `a9f1483`, then push this branch to `main` as a
    fast-forward.

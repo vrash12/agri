@@ -15,13 +15,13 @@ pending-state UX, crop-editor correction and Ramos farmer-card changes are
 covered by the release receipt in `docs/GITHUB_DEPLOYMENT.md`. No migration,
 account operation, environment change or operational data write ran.
 
-## Prepared December feature release — December 24, 2026 (not deployed)
+## December feature release — deployed December 24, 2026
 
-Every "pending local" December section below is committed together and prepared in
-[docs/FEATURE_RELEASE_2026_12_24.md](docs/FEATURE_RELEASE_2026_12_24.md), with four additive
-migrations by explicit path. The farmer mobile API stays disabled. Do not edit
+Runtime `9771500` is live with its four additive migrations; see the receipt in
+[docs/FEATURE_RELEASE_2026_12_24.md](docs/FEATURE_RELEASE_2026_12_24.md). The December
+sections below marked "pending local" are therefore deployed; their rules still apply. The farmer mobile API stays disabled. Do not edit
 `app/Support/GeoGeometry.php` for unrelated helpers: its hash is part of the saved
-satellite-history key. Pushing and installing need explicit owner authorization.
+satellite-history key. Any further push or install needs explicit owner authorization.
 
 ## Pending local signatory signature on farmer cards — December 22, 2026
 

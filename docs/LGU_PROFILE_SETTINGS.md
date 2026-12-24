@@ -42,6 +42,6 @@ Focused fixtures cover permitted/scoped roles, denied foreign offices, validatio
 
 Back up the profile table and private `lgu-logos` files together. Rollback first withdraws dependent routes/code; dropping the table discards configured profiles. A database-only backup does not contain logo bytes.
 
-## Signatory signature (December 22, 2026; local, not deployed)
+## Signatory signature (December 22, 2026; deployed December 24, 2026)
 
 The same page can store the card signatory's signature for the back of farmer cards. It follows the logo's upload, storage and stale-save rules, adds a consent tick and automatic removal when the signatory changes, and is never published. See [LGU_SIGNATORY_SIGNATURE.md](LGU_SIGNATORY_SIGNATURE.md).

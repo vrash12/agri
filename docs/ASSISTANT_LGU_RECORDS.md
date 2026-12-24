@@ -2,7 +2,7 @@
 
 Status: deployed October 25, 2026 in runtime `cdbc85c`; see [the verified release](OPERATIONAL_RELEASE_2026_10_25.md). Local test checkpoints and remaining acceptance limits are retained below.
 
-## Expanded scoped records — November 25, 2026 (local, not deployed)
+## Expanded scoped records — November 25, 2026 (deployed)
 
 The assistant reads more supported operational sources through fixed, authorized
 local queries. “Read all our LGU records” and “Summarize all records in my scope”
@@ -67,7 +67,7 @@ benchmark). Pint, Blade compilation, route inspection and diff checks passed.
 No live provider request, production mutation, physical-device check or staff
 acceptance was performed for this change.
 
-## Natural, direct record replies — November 25, 2026 (local, not deployed)
+## Natural, direct record replies — November 25, 2026 (deployed)
 
 Record replies now open with one or two plain sentences that answer the question
 with the area name and period ("Sample Town has 8 registered farmers. 4 of them
@@ -90,7 +90,7 @@ clarifies (no service-type focus yet). `OfficeRecordReader::answerTask()` gained
 optional `?string $focus = null`. Evaluation: `tests/Feature/AssistantAnswerQualityTest.php`
 (49 realistic questions; 17 previously clarified or returned the wrong report).
 
-## Barangay breakdown — November 24, 2026 (local, not deployed)
+## Barangay breakdown — November 24, 2026 (deployed)
 
 A new `barangays` record task answers questions such as "farmers per barangay",
 "assistance by barangay 2026", "brgy breakdown", "magsasaka sa bawat barangay" or
