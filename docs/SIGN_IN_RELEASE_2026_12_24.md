@@ -23,6 +23,17 @@ No migration, dependency, configuration, account, route or controller change.
 | `public/css/login-layout.css` | application checkout and `public_html/css/` |
 | `public/images/login/field-lines.svg` (new) | application checkout and `public_html/images/login/` |
 
+## Verification before release
+
+Run on a clean copy of commit `f08b4e2`, without the other local work:
+
+- Full PHP suite: 2,388 tests / 40,405 assertions, no failures, 7 skipped (local
+  PHP 8.4; production runs 8.3).
+- JavaScript: 381 tests passed.
+- Office, farmer and LGU-branded pages checked in Chrome from 320px to 1887px wide with
+  no sideways scrolling. Both served assets matched the commit.
+- Not tested: a browser-saved login, physical phones, screen readers, or production.
+
 ## Steps after owner authorization
 
 1. Push the reviewed commit to GitHub `main` as a fast-forward.
