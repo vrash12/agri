@@ -1,5 +1,10 @@
 # GitHub-to-Hostinger deployment
 
+## Prepared sign-in page release — December 24, 2026 (not deployed)
+
+View, stylesheet and one new image only; no migration or configuration change. Follow
+[the release steps](SIGN_IN_RELEASE_2026_12_24.md).
+
 ## Primary production domain — October 27, 2026
 
 The primary URL is now `https://agri-lgu.online`, a Hostinger parked alias of the

@@ -1,10 +1,14 @@
 # Login photo gallery
 
-The login retains the standalone A emblem and credential form at left. Eight Philippine agriculture photographs loop every seven seconds at right, with captions but no visible controls, counter, or photo-credit disclosure. Small screens stack the form first.
+The page is split into two equal halves (December 24, 2026 owner request; release prepared, not deployed): the brand and credential form at left, and one photograph at right that fills half the width and the full height of the screen. The photo stays in place if a long form scrolls. Eight Philippine agriculture photographs loop every seven seconds, with white captions on a dark gradient but no visible controls, counter, or photo-credit disclosure. Screens up to 900px wide stack the form first, then a full-width 4:3 photo. Screens up to 900px high use tighter form spacing so Sign In stays in view on common laptops.
 
 ## Behavior
 
 The first photo works without JavaScript. Other photos load lazily, with the next photo requested before its turn. Hidden tabs suspend the timer, and reduced-motion preference keeps the current photo still. Failed images show descriptive fallback text. Photo changes do not generate live screen-reader announcements. There is no carousel dependency or third-party runtime image request. Authentication and form behavior remain independent.
+
+## Form side
+
+December 24, 2026 owner-requested refinement (release prepared, not deployed). The account choice is a raised tab with an icon and yellow underline, so Sign In is the only solid green button. The farmer ID field uses an ID-card icon. The office-type badge appears only on LGU-branded pages, where it names the office. The notice wording is unchanged; its tick row is separate and turns light green when accepted. The password field has a labelled eye toggle and a Caps Lock hint that is shown only while typing and never sent or stored. Sign In shows a spinner while submitting, which stays still under reduced motion. `public/images/login/field-lines.svg` is an original decorative background; deploy it with the Blade view and stylesheet to both public directories.
 
 ## Attribution
 

@@ -552,10 +552,9 @@
             </div>
           @endif
 
-          <div class="office-badge">
-            <span class="office-badge-dot"></span>
-            {{ $lguSignIn ? $lguWebsite->municipality->profile->office_name : ($farmerSignIn ? 'Your agriculture records' : 'Agriculture office') }}
-          </div>
+          @if($lguSignIn)
+            <div class="office-badge">{{ $lguWebsite->municipality->profile->office_name }}</div>
+          @endif
 
           <h1
             class="login-title"
@@ -570,8 +569,14 @@
         </header>
 
         <nav class="login-audience" aria-label="Choose sign-in account">
-          <a href="{{ $officeSignInUrl }}" @if(!$farmerSignIn) aria-current="page" @endif>Office sign in</a>
-          <a href="{{ route('farmer-portal.login') }}" @if($farmerSignIn) aria-current="page" @endif>Farmer sign in</a>
+          <a href="{{ $officeSignInUrl }}" @if(!$farmerSignIn) aria-current="page" @endif>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l8-5 8 5v12"></path><path d="M2.5 21h19M9 21v-6h6v6M9 11h.01M15 11h.01"></path></svg>
+            Office sign in
+          </a>
+          <a href="{{ route('farmer-portal.login') }}" @if($farmerSignIn) aria-current="page" @endif>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 14c-5 0-7.500-2.500-7.500-7.500C9.500 6.500 12 9 12 14Z"></path><path d="M12 11c0-4.500 2.500-7 7.500-7 0 5-2.500 7.500-7.500 7.500"></path></svg>
+            Farmer sign in
+          </a>
         </nav>
 
         <form
@@ -631,8 +636,14 @@
                 aria-hidden="true"
               >
                 <svg viewBox="0 0 24 24">
-                  <path d="M4 4h16v16H4z"></path>
-                  <path d="m4 6 8 6 8-6"></path>
+                  @if($farmerSignIn)
+                    <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                    <circle cx="8.5" cy="11" r="2"></circle>
+                    <path d="M5.500 16c.6-1.400 1.700-2 3-2s2.400.6 3 2M14.500 10h3.500M14.500 14h3.500"></path>
+                  @else
+                    <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                    <path d="m3.500 7 8.500 6 8.500-6"></path>
+                  @endif
                 </svg>
               </span>
 
@@ -696,9 +707,11 @@
                 aria-label="Show password"
                 onclick="togglePassword(this)"
               >
-                Show
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"></path><circle cx="12" cy="12" r="2.800"></circle><path class="password-toggle-slash" d="m4 4 16 16"></path></svg>
+                <span data-password-toggle-label>Show</span>
               </button>
             </div>
+            <p class="login-caps-hint" id="capsLockHint" role="status" hidden>Caps Lock is on.</p>
           </div>
 
           @if(!$farmerSignIn)
@@ -715,24 +728,12 @@
           </div>
           @endif
 
-          <button
-            class="login-button"
-            type="submit"
-          >
-            <svg
-              class="button-icon"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path d="M5 12h14"></path>
-              <path d="m13 6 6 6-6 6"></path>
-            </svg>
-
-            <span>Sign In</span>
-          </button>
         @if(!$farmerSignIn)
         <aside class="login-confidentiality" aria-labelledby="login-confidentiality-title">
-          <h2 id="login-confidentiality-title">Confidentiality &amp; testing notice</h2>
+          <h2 id="login-confidentiality-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.700 2.800 8.200 7 10 4.200-1.800 7-5.300 7-10V6l-7-3Z"></path><path d="m9 11.800 2.200 2.200L15.200 10"></path></svg>
+            Confidentiality &amp; testing notice
+          </h2>
           <p>Access is provided to authorized participants solely for testing and validation. Keep nonpublic system information, records, credentials and materials confidential.</p>
           <p>Do not share screenshots or confidential materials, or use confidential code, designs or documentation to copy or reproduce AgriLGU, without the system owner's prior written permission. Access grants no permission to reuse these materials.</p>
           <div class="field login-confidentiality-confirmation">
@@ -754,7 +755,24 @@
             @enderror
           </div>
         </aside>
-        @else
+        @endif
+
+          <button
+            class="login-button"
+            type="submit"
+          >
+            <span>Sign In</span>
+            <svg
+              class="button-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path d="M5 12h14"></path>
+              <path d="m13 6 6 6-6 6"></path>
+            </svg>
+          </button>
+
+        @if($farmerSignIn)
           <p class="login-help">Need help with your ID or password? Contact your city or municipal agriculture office.</p>
         @endif
         </form>
@@ -854,7 +872,8 @@
         ? 'text'
         : 'password';
 
-      button.textContent = shouldShow
+      button.classList.toggle('is-visible', shouldShow);
+      button.querySelector('[data-password-toggle-label]').textContent = shouldShow
         ? 'Hide'
         : 'Show';
 
@@ -874,6 +893,12 @@
       button.disabled = true;
       button.querySelector('span').textContent = 'Signing in…';
     });
+    const passwordField = document.getElementById('password');
+    const capsHint = document.getElementById('capsLockHint');
+    ['keydown', 'keyup'].forEach(type => passwordField.addEventListener(type, event => {
+      if (typeof event.getModifierState === 'function') capsHint.hidden = !event.getModifierState('CapsLock');
+    }));
+    passwordField.addEventListener('blur', () => { capsHint.hidden = true; });
     window.addEventListener('pageshow', () => {
       const button = document.querySelector('.login-button');
       button.disabled = false;
