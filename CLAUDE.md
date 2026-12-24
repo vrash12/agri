@@ -23,6 +23,15 @@ sections below marked "pending local" are therefore deployed; their rules still 
 `app/Support/GeoGeometry.php` for unrelated helpers: its hash is part of the saved
 satellite-history key. Any further push or install needs explicit owner authorization.
 
+## Pending local recent-rainfall source change — December 24, 2026
+
+Owner request (December 24): the El Niño "Recent rain" card uses Open-Meteo's ECMWF
+history because the CHIRPS feed returned nothing after September 30, 2026. Use one
+dataset for every compared year, send requests one at a time, and never count missing
+days as zero. Local and not deployed; needs no migration or new setting. After release,
+rebuild caches and run `climate:refresh-sources --provider=recent-rain` once. See
+`docs/CLIMATE_AUTOMATED_SOURCES.md`.
+
 ## Pending local signatory signature on farmer cards — December 22, 2026
 
 Owner decision (December 22): each LGU uploads its farmer-card signatory's signature in LGU

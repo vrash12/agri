@@ -284,7 +284,7 @@ class ParcelAiBriefingTest extends TestCase
             'water_source' => 'Field check', 'water_observed_on' => '2026-10-18'];
         $picture = fn (string $date, float $mean) => ['date' => $date, 'mean' => $mean, 'valid_pixels' => 80,
             'series_key' => 'verified', 'checked_at' => '2026-10-19T00:00:00+00:00', 'is_stale' => false];
-        $chirps = ['status' => 'available', 'value' => 40, 'baseline_value' => 100, 'context_current' => true,
+        $recent = ['status' => 'available', 'value' => 40, 'baseline_value' => 100, 'context_current' => true,
             'period_start' => '2026-09-18', 'period_end' => '2026-10-17', 'fetched_at' => now()->utc()->subHour()->toIso8601String(),
             'metadata' => ['coverage_complete' => true, 'days_available' => 30, 'baseline_years' => 5, 'baseline_years_requested' => 5]];
         $cases = [
@@ -293,7 +293,7 @@ class ParcelAiBriefingTest extends TestCase
             [[$picture('2026-10-10', .4), $picture('2026-10-18', .6)], 'rising', 'NDVI greenness rose'],
             [[$picture('2026-10-18', .6)], 'unavailable', 'More pictures are needed'],
         ];
-        $climate = app(ClimateAutomaticMonitor::class)->summarize(['chirps' => $chirps]);
+        $climate = app(ClimateAutomaticMonitor::class)->summarize(['recent_rain' => $recent]);
         foreach ($cases as [$pictures, $trend, $text]) {
             $briefing = $this->compose($plot, $assessment, $climate, ['ndvi' => $pictures]);
             $this->assertSame($trend, $briefing['categories']['satellite_trend']);
@@ -303,8 +303,8 @@ class ParcelAiBriefingTest extends TestCase
             $this->assertStringContainsString('60% below the 5-year reference', implode(' ', $briefing['items'][3]['lines']));
             $this->assertStringContainsString('(Sep 18, 2026 to Oct 17, 2026)', implode(' ', $briefing['items'][3]['lines']));
         }
-        $incomplete = $this->compose($plot, $assessment, app(ClimateAutomaticMonitor::class)->summarize(['chirps' => array_replace($chirps,
-            ['metadata' => array_replace($chirps['metadata'], ['baseline_years' => 2])])]), []);
+        $incomplete = $this->compose($plot, $assessment, app(ClimateAutomaticMonitor::class)->summarize(['recent_rain' => array_replace($recent,
+            ['metadata' => array_replace($recent['metadata'], ['baseline_years' => 2])])]), []);
         $this->assertSame('unavailable', $incomplete['categories']['rainfall']);
         $this->assertStringContainsString('incomplete for a comparison', $incomplete['items'][3]['text']);
         Http::assertNothingSent();

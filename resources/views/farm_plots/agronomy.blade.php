@@ -58,13 +58,13 @@
     <div class="ag-body">
       @if(count($stress['missing'] ?? []))<div class="ag-missing"><h3>Still needed</h3><ul>@foreach($stress['missing'] as $missing)<li>{{ $missing }}</li>@endforeach</ul></div>@endif
       <details class="ag-climate-details"><summary>Municipality weather and rainfall reference</summary><div class="ag-climate-grid">
-        @foreach(['open_meteo' => '7-day rain forecast', 'chirps' => 'Recent rainfall estimate'] as $provider => $sourceLabel)
+        @foreach(['open_meteo' => '7-day rain forecast', 'recent_rain' => 'Recent rainfall estimate'] as $provider => $sourceLabel)
           @php
             $source = $climateMonitoring['sources'][$provider] ?? [];
           @endphp
           <article><h3>{{ $sourceLabel }}</h3>
             @if(($source['usable'] ?? false) && is_numeric($source['reading']['value'] ?? null))<strong class="ag-climate-value">{{ number_format((float) $source['reading']['value'], 1) }} <small>mm</small></strong><p class="ag-meta">{{ $dateLabel($source['reading']['period_start'] ?? null) }}–{{ $dateLabel($source['reading']['period_end'] ?? null) }}</p>@else<p>{{ $source['label'] ?? 'No current complete reading' }}</p>@endif
-            <p class="ag-note">{{ $provider === 'open_meteo' ? 'Open-Meteo forecast at the municipality reference point.' : 'CHIRPS rainfall estimate around the municipality reference point.' }} Rain can differ at this parcel.</p>
+            <p class="ag-note">{{ $provider === 'open_meteo' ? 'Open-Meteo forecast at the municipality reference point.' : 'Open-Meteo rainfall estimate at the municipality reference point.' }} Rain can differ at this parcel.</p>
           </article>
         @endforeach
       </div></details>

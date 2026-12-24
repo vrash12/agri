@@ -22,7 +22,7 @@ The [FAO soil and terrain surface-irrigation study](https://www.fao.org/4/w4347e
 
 [FAO crop water needs](https://www.fao.org/4/s2022e/s2022e07.htm) vary with climate, crop and growth stage. A dated local water-supply observation is therefore evaluated separately from rainfall. “Reliable” is a staff-reported supply condition; its quantity, timing and quality still require confirmation.
 
-Ecocrop rainfall values are **annual**. The application does not compare a seven-day forecast, a 30-day CHIRPS total or a single-season rain total against those annual bands. Entered growing-period rainfall is displayed with its source and dates as context only. Neither a high total nor a positive satellite index proves sufficient crop water.
+Ecocrop rainfall values are **annual**. The application does not compare a seven-day forecast, a 30-day rainfall total or a single-season rain total against those annual bands. Entered growing-period rainfall is displayed with its source and dates as context only. Neither a high total nor a positive satellite index proves sufficient crop water.
 
 ## Dated evidence and statuses
 
@@ -34,7 +34,7 @@ The following are **application recheck policies**, not scientific freshness sta
 
 ## Crop-stress monitoring
 
-`ParcelStressMonitor::summarize()` combines fresh field observations with the already authorized municipality weather/CHIRPS evidence and saved parcel satellite history. It rechecks the municipal source dates and coverage through `ClimateAutomaticMonitor`; the area evidence remains labeled **Municipality**. It does not invent parcel-scale rainfall or root-zone moisture.
+`ParcelStressMonitor::summarize()` combines fresh field observations with the already authorized municipality weather/rainfall evidence and saved parcel satellite history. It rechecks the municipal source dates and coverage through `ClimateAutomaticMonitor`; the area evidence remains labeled **Municipality**. It does not invent parcel-scale rainfall or root-zone moisture.
 
 Reported wilting, yellowing, waterlogging or an active crop with limited/unavailable water prompts a visit. These signs have multiple possible causes. The [IRRI water-management guide](https://books.irri.org/9789712202193_content.pdf) specifically supports extra attention to rice water supply around flowering. The interface recommends field confirmation rather than automated watering, pesticide or fertilizer instructions.
 

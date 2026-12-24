@@ -20,7 +20,7 @@ query, 1,000 ms per server response. These are server measurements, not browser
 load times, percentiles or cost estimates. AI attempts are SDK invocations;
 internal retries and tokens missing from failed responses cannot be reconstructed.
 Received tokens count even if generation fails grounding. Cached help has no
-new tokens. Weather retries and CHIRPS polling count separately; OAuth remains
+new tokens. Forecast and recent-rainfall requests, including retries, count separately; OAuth remains
 separate from satellite processing. Cache reuse describes initial lookups/forced
 refreshes, not lock rechecks; a miss need not cause a paid request.
 

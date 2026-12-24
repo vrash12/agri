@@ -152,6 +152,9 @@ Laravel invocation on October 19. Weather runs every six hours and CHIRPS at
 03:15 UTC / 11:15 UTC+8 daily. Provider heartbeats still do not independently
 prove cron execution. All 9,505 operational rows
 and provider allowances were preserved; only two source snapshots were added.
+Local December 24 follow-up, not deployed: CHIRPS is retired because its feed
+returned nothing after September 30; recent rain now uses Open-Meteo's ECMWF
+history (`RecentRainfallService`, `--provider=recent-rain`).
 See docs/CLIMATE_AUTOMATED_SOURCES.md and docs/SATELLITE_INDICES.md. Synthetic
 browser checks are not live Maps/Copernicus proof.
 
@@ -315,8 +318,8 @@ bounded map behavior, expiry and deployment acceptance.
 The October 15 automated climate-evidence follow-up adds the additive
 `climate_risk_source_readings` table and the scheduled
 `climate:refresh-sources` command. Open-Meteo forecast summaries refresh every
-six hours and CHIRPS v3 area-average rainfall/reference snapshots refresh
-daily. Sentinel-2 remains on-demand unless its explicitly capped opt-in
+six hours and recent-rainfall/reference snapshots refresh daily (CHIRPS at
+release; Open-Meteo history in the local December 24 follow-up). Sentinel-2 remains on-demand unless its explicitly capped opt-in
 configuration is enabled. Source snapshots never create office risk levels or
 affected-parcel links; staff confirmation remains required. Apply the new
 migration only after a verified backup, rebuild caches and preserve existing

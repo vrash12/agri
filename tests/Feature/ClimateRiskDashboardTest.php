@@ -53,12 +53,32 @@ class ClimateRiskDashboardTest extends TestCase
         $recorder->municipality(Municipality::findOrFail(2), 'open_meteo', 'forecast_7d', $this->weatherReading(['value' => 9876]));
         $this->actingAs(User::findOrFail(1))->get(route('climate-risk.index'))->assertOk()
             ->assertSee('Check field conditions')->assertSee('Hot weather ahead')->assertSee('Little rain forecast')
-            ->assertSee('0.0')->assertSee('1 of 2 rainfall sources ready')->assertSee('Verified office assessments')
+            ->assertSee('0.0')->assertSee('1 of 2 rainfall readings ready')->assertSee('Verified office assessments')
             ->assertDontSee('9,876')->assertDontSee('Foreign private farmer');
         $this->assertDatabaseCount('climate_risk_assessments', 0);
         $this->assertDatabaseCount('climate_risk_assessment_plots', 0);
         $this->getJson(route('climate-risk.map'))->assertOk()->assertJsonPath('features.0.properties.level', 'unassessed')
             ->assertJsonPath('features.0.properties.affected_count', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_recent_rain_uses_the_current_source_and_ignores_retired_readings(): void
+    {
+        $this->sourceSchema();
+        $recorder = app(ClimateRiskSourceRecorder::class);
+        $area = Municipality::findOrFail(1);
+        $rain = ['observed_on' => '2026-10-12', 'period_start' => '2026-09-13', 'period_end' => '2026-10-12', 'value' => 41.5, 'baseline_value' => 100,
+            'status' => 'available', 'source_label' => 'Synthetic rain', 'source_url' => 'https://example.test/rain',
+            'metadata' => ['coverage_complete' => true, 'days_available' => 30, 'baseline_years' => 3, 'baseline_years_requested' => 3]];
+        $recorder->municipality($area, 'chirps', 'rainfall_30d', array_replace($rain, ['value' => 7777]));
+        $this->actingAs(User::findOrFail(1))->get(route('climate-risk.index'))->assertOk()
+            ->assertSee('0 of 2 rainfall readings ready')->assertSee('Not synced yet')->assertDontSee('7,777');
+
+        $recorder->municipality($area, 'open_meteo', 'forecast_7d', $this->weatherReading(['value' => 25]));
+        $recorder->municipality($area, 'open_meteo', 'rainfall_30d', $rain);
+        $this->get(route('climate-risk.index'))->assertOk()->assertSee('2 of 2 rainfall readings ready')
+            ->assertSee('41.5')->assertSee('25.0')->assertSee('Recent rain below reference')->assertSee('59% below')
+            ->assertDontSee('7,777')->assertDontSee('CHIRPS');
         Http::assertNothingSent();
     }
 
@@ -69,7 +89,7 @@ class ClimateRiskDashboardTest extends TestCase
         DB::table('municipality_boundaries')->where('municipality_id', 1)->update(['centroid_lat' => 15.69]);
         $this->actingAs(User::findOrFail(1))->get(route('climate-risk.index'))->assertOk()
             ->assertSee('Waiting for current readings')->assertSee('Needs a fresh complete reading')
-            ->assertDontSee('Hot weather ahead')->assertSee('0 of 2 rainfall sources ready');
+            ->assertDontSee('Hot weather ahead')->assertSee('0 of 2 rainfall readings ready');
         Http::assertNothingSent();
     }
 

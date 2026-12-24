@@ -16,7 +16,7 @@
           <caption>Provider requests — {{ $label }}</caption>
           <thead><tr><th scope="col">Service</th><th scope="col">Attempts</th><th scope="col">Failures</th><th scope="col">Mean response</th></tr></thead>
           <tbody>
-          @foreach(['sentinel-statistics' => 'NDVI analysis', 'sentinel-image' => 'Satellite images', 'sentinel-auth' => 'Copernicus sign-in', 'google-static' => 'Google image exports', 'open-meteo' => 'Weather', 'chirps' => 'CHIRPS rainfall', 'openai' => 'AI help generation'] as $key => $name)
+          @foreach(['sentinel-statistics' => 'NDVI analysis', 'sentinel-image' => 'Satellite images', 'sentinel-auth' => 'Copernicus sign-in', 'google-static' => 'Google image exports', 'open-meteo' => 'Weather', 'recent-rain' => 'Recent rainfall', 'openai' => 'AI help generation'] as $key => $name)
             @php($completed = $counts['provider.'.$key.'.completed'] ?? 0)
             <tr><th scope="row">{{ $name }}</th><td>{{ number_format($counts['provider.'.$key.'.attempts'] ?? 0) }}</td><td>{{ number_format($counts['provider.'.$key.'.failed'] ?? 0) }}</td><td>{{ $completed ? number_format(($counts['provider.'.$key.'.ms'] ?? 0) / $completed).' ms' : '—' }}</td></tr>
           @endforeach
@@ -27,7 +27,7 @@
           <caption>Cache reuse — {{ $label }}</caption>
           <thead><tr><th scope="col">Result</th><th scope="col">Hits</th><th scope="col">Misses</th><th scope="col">Hit rate</th></tr></thead>
           <tbody>
-          @foreach(['sentinel-statistics' => 'NDVI analysis', 'sentinel-image' => 'Satellite images', 'google-static' => 'Google image exports', 'weather' => 'Weather', 'chirps' => 'CHIRPS rainfall', 'assistant-help' => 'AI general help'] as $key => $name)
+          @foreach(['sentinel-statistics' => 'NDVI analysis', 'sentinel-image' => 'Satellite images', 'google-static' => 'Google image exports', 'weather' => 'Weather', 'assistant-help' => 'AI general help'] as $key => $name)
             @php($hits = $counts['cache.'.$key.'.hits'] ?? 0)
             @php($misses = $counts['cache.'.$key.'.misses'] ?? 0)
             <tr><th scope="row">{{ $name }}</th><td>{{ number_format($hits) }}</td><td>{{ number_format($misses) }}</td><td>{{ $hits + $misses ? number_format(100 * $hits / ($hits + $misses), 1).'%' : '—' }}</td></tr>

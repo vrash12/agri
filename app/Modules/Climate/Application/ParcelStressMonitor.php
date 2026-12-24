@@ -58,7 +58,7 @@ final class ParcelStressMonitor
 
         // Recheck freshness rather than perpetuating a previously computed municipal prompt.
         $sourceRows = [];
-        foreach (['open_meteo', 'chirps'] as $provider) {
+        foreach (['open_meteo', 'recent_rain'] as $provider) {
             $reading = $climateMonitoring['sources'][$provider]['reading'] ?? null;
             if (is_array($reading)) {
                 $sourceRows[$provider] = $reading;

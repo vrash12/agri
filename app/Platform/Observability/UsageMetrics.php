@@ -9,9 +9,9 @@ use Throwable;
 /** Bounded aggregates, never SQL, bindings, URLs, record IDs or conversation text. */
 final class UsageMetrics
 {
-    public const PROVIDERS = ['sentinel-statistics', 'sentinel-image', 'sentinel-auth', 'google-static', 'open-meteo', 'chirps', 'openai'];
+    public const PROVIDERS = ['sentinel-statistics', 'sentinel-image', 'sentinel-auth', 'google-static', 'open-meteo', 'recent-rain', 'openai'];
 
-    public const CACHES = ['sentinel-statistics', 'sentinel-image', 'weather', 'chirps', 'assistant-help', 'google-static'];
+    public const CACHES = ['sentinel-statistics', 'sentinel-image', 'weather', 'assistant-help', 'google-static'];
 
     public const GROUPS = ['dashboard', 'farmers', 'land', 'satellite', 'climate', 'assistant', 'agriculture', 'other'];
 

@@ -25,13 +25,13 @@ return [
             'enabled' => (bool) env('CLIMATE_OPEN_METEO_ENABLED', true),
             'refresh_hours' => max(1, (int) env('CLIMATE_OPEN_METEO_REFRESH_HOURS', 6)),
         ],
-        'chirps' => [
-            'enabled' => (bool) env('CLIMATE_CHIRPS_ENABLED', true),
-            'refresh_hours' => max(6, (int) env('CLIMATE_CHIRPS_REFRESH_HOURS', 24)),
-            'baseline_years' => min(5, max(1, (int) env('CLIMATE_CHIRPS_BASELINE_YEARS', 3))),
-            'endpoint' => env('CLIMATE_CHIRPS_ENDPOINT', 'https://climateserv.servirglobal.net/api'),
-            'timeout_seconds' => max(5, (int) env('CLIMATE_CHIRPS_TIMEOUT_SECONDS', 20)),
-            'poll_seconds' => max(1, (int) env('CLIMATE_CHIRPS_POLL_SECONDS', 20)),
+        // Recent 30-day rainfall and its same-dates reference (Open-Meteo Historical Weather API).
+        'recent_rain' => [
+            'enabled' => (bool) env('CLIMATE_RECENT_RAIN_ENABLED', true),
+            'refresh_hours' => max(6, (int) env('CLIMATE_RECENT_RAIN_REFRESH_HOURS', 24)),
+            'baseline_years' => min(5, max(1, (int) env('CLIMATE_RECENT_RAIN_BASELINE_YEARS', 3))),
+            'endpoint' => env('CLIMATE_RECENT_RAIN_ENDPOINT', 'https://archive-api.open-meteo.com/v1/archive'),
+            'timeout_seconds' => max(5, (int) env('CLIMATE_RECENT_RAIN_TIMEOUT_SECONDS', 20)),
         ],
         // Sentinel requests remain opt-in because they consume the existing
         // account budget. Existing saved readings are always displayed.

@@ -9,6 +9,7 @@ class ClimateRiskSourceReading extends Model
 {
     public const PROVIDERS = [
         'open_meteo' => 'Open-Meteo',
+        // Kept for readings saved before recent rainfall moved to Open-Meteo.
         'chirps' => 'CHIRPS',
         'sentinel2' => 'Copernicus Sentinel-2',
     ];

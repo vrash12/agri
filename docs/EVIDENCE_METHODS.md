@@ -30,14 +30,14 @@ configuration and the constants the checks use. The view contains no thresholds.
 | --- | --- |
 | Crop suitability | `config/agronomy.php` (profiles, `profile_version`, `freshness_days`, `minimum_climate_period_days`) and `ParcelSuitability::CROPS`, `GENTLE_SLOPE_PERCENT`, `MAXIMUM_CLIMATE_PERIOD_DAYS`, `STATUSES`, `LIMITS`, source URL constants |
 | Satellite NDVI/NDMI | `SatelliteIndex::definition()`, `USABLE_SCENE_CLASSES`, `AUTOMATIC_SCENE_CLOUD_LIMIT`; `ParcelSatelliteHistory::KEEP_DAYS`, `MAX_PICTURES`; `agronomy.satellite_*_gap_days`; `ParcelStressMonitor::ACTIVE_STAGES`; `config/sentinel.php` budgets/cache; `climate.sources.sentinel2.*` |
-| Rainfall / El Niño | `ClimateAutomaticMonitor::thresholds()` (`climate.monitoring.*`), `FORECAST_DAYS`, `RAINFALL_PERIOD_DAYS`, `RAINFALL_LATEST_END_DAYS`, `MINIMUM_BASELINE_YEARS`, `MAX_AGE_HOURS`; `ChirpsRainfallService::AREA_HALF_WIDTH_DEGREES`, `PUBLICATION_LAG_DAYS`, URLs; `climate.sources.*`; `ClimateRiskAssessment::LEVELS` |
+| Rainfall / El Niño | `ClimateAutomaticMonitor::thresholds()` (`climate.monitoring.*`), `FORECAST_DAYS`, `RAINFALL_PERIOD_DAYS`, `RAINFALL_LATEST_END_DAYS`, `MINIMUM_BASELINE_YEARS`, `MAX_AGE_HOURS`; `RecentRainfallService::GRID_KM`, `SETTLING_DAYS`, `MAX_SHIFT_DAYS`, URL; `climate.sources.*`; `ClimateRiskAssessment::LEVELS` |
 | Field-visit priority | `ParcelVisitPriority::REASONS`, `DECLINE_THRESHOLD`, `BATCH` |
-| Data sources / limits | The same constants plus FAO, Copernicus, CHIRPS/ClimateSERV, Open-Meteo and PAGASA links |
+| Data sources / limits | The same constants plus FAO, Copernicus, Open-Meteo and PAGASA links |
 
 Constants extracted for this page (behavior unchanged; existing tests pass and the
 Sentinel evalscripts are byte-identical): the ones listed above in `ParcelSuitability`,
 `ClimateAutomaticMonitor`, `ParcelStressMonitor` (`STRESS_CONDITIONS`, `ACTIVE_STAGES`),
-`ParcelSatelliteHistory`, `SatelliteIndex` and `ChirpsRainfallService`;
+`ParcelSatelliteHistory`, and `SatelliteIndex`;
 `RefreshClimateSources` now uses `SatelliteIndex::AUTOMATIC_SCENE_CLOUD_LIMIT`.
 `SentinelImagery.php` and `SentinelParcel.php` were deliberately not edited: their
 file hashes are part of the saved satellite-history cache key, so any edit would

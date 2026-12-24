@@ -62,8 +62,8 @@ The module combines four kinds of evidence:
   launches a Copernicus analysis or interprets greenness as confirmed damage.
 
 Automated source snapshots now complement these office records. Open-Meteo
-forecast summaries refresh every six hours and CHIRPS reference-area rainfall
-with a rolling reference refreshes daily through `climate:refresh-sources`.
+forecast summaries refresh every six hours and a recent-rainfall estimate
+with a same-dates reference refreshes daily through `climate:refresh-sources`.
 Copernicus automation remains opt-in and capped because it consumes the existing
 processing allowance; saved NDVI readings continue to appear immediately. These
 snapshots never create an office assessment or affected-parcel link. See

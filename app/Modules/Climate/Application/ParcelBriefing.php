@@ -210,7 +210,7 @@ final class ParcelBriefing
         $item = ['key' => 'weather', 'title' => 'Municipality weather and rainfall', 'status' => 'unavailable',
             'scope' => 'Municipality-level, not measured at this parcel', 'lines' => []];
         $forecast = $climate['sources']['open_meteo'] ?? [];
-        $chirps = $climate['sources']['chirps'] ?? [];
+        $recent = $climate['sources']['recent_rain'] ?? [];
         $low = false;
         $below = false;
         $comparable = false;
@@ -222,8 +222,8 @@ final class ParcelBriefing
         } else {
             $item['lines'][] = '7-day rain forecast: unavailable ('.($forecast['label'] ?? 'not synced yet').').';
         }
-        if (($chirps['usable'] ?? false) && is_numeric($chirps['reading']['value'] ?? null)) {
-            $row = $chirps['reading'];
+        if (($recent['usable'] ?? false) && is_numeric($recent['reading']['value'] ?? null)) {
+            $row = $recent['reading'];
             $line = '30-day rainfall estimate: '.number_format((float) $row['value'], 1).' mm';
             $baseline = $row['baseline_value'] ?? null;
             $years = (int) ($row['metadata']['baseline_years'] ?? 0);
@@ -236,9 +236,9 @@ final class ParcelBriefing
             }
             $item['lines'][] = $line.' ('.$this->date($row['period_start'] ?? null).' to '.$this->date($row['period_end'] ?? null).').';
         } else {
-            $item['lines'][] = '30-day rainfall estimate: unavailable ('.($chirps['label'] ?? 'not synced yet').').';
+            $item['lines'][] = '30-day rainfall estimate: unavailable ('.($recent['label'] ?? 'not synced yet').').';
         }
-        $usable = ($forecast['usable'] ?? false) || ($chirps['usable'] ?? false);
+        $usable = ($forecast['usable'] ?? false) || ($recent['usable'] ?? false);
         $rainfall = ! $usable ? 'unavailable' : ($below ? 'below_reference' : ($low ? 'little_rain_forecast'
             : (($forecast['usable'] ?? false) || $comparable ? 'no_dry_signal' : 'unavailable')));
         $item['status'] = ! $usable ? 'unavailable' : (in_array($rainfall, ['below_reference', 'little_rain_forecast'], true) ? 'attention' : 'available');

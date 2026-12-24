@@ -5,7 +5,7 @@ namespace App\Modules\Climate\Application;
 use App\Models\ClimateRiskAssessment;
 use App\Models\ParcelFieldAssessment;
 use App\Models\User;
-use App\Modules\Climate\Infrastructure\ChirpsRainfallService;
+use App\Modules\Climate\Infrastructure\RecentRainfallService;
 use App\Support\LocalTime;
 
 /**
@@ -26,9 +26,6 @@ final class EvidenceMethods
     public const OPEN_METEO_URL = 'https://open-meteo.com/en/docs';
 
     public const PAGASA_ENSO_URL = 'https://www.pagasa.dost.gov.ph/climate/el-nino-la-nina/advisories';
-
-    /** Kilometres per degree of latitude, for the plain-language rainfall area size. */
-    private const KM_PER_DEGREE_LATITUDE = 111.32;
 
     public function __construct(private SatelliteWarningConfirmations $confirmations) {}
 
@@ -214,29 +211,29 @@ final class EvidenceMethods
     private function rainfall(): array
     {
         $thresholds = ClimateAutomaticMonitor::thresholds();
-        $configured = (int) config('climate.sources.chirps.baseline_years', 3);
+        $configured = (int) config('climate.sources.recent_rain.baseline_years', 3);
         $baselineNote = $configured < ClimateAutomaticMonitor::MINIMUM_BASELINE_YEARS
             ? ' With fewer than '.ClimateAutomaticMonitor::MINIMUM_BASELINE_YEARS.' years configured, this prompt cannot appear.' : '';
-        $chirps = ['label' => 'CHIRPS rainfall estimates', 'url' => ChirpsRainfallService::PROVIDER_URL];
+        $recent = ['label' => 'Open-Meteo historical weather (ECMWF)', 'url' => RecentRainfallService::PROVIDER_URL];
         $forecast = ['label' => 'Open-Meteo forecast API', 'url' => self::OPEN_METEO_URL];
-        $width = 2 * ChirpsRainfallService::AREA_HALF_WIDTH_DEGREES;
         $period = ClimateAutomaticMonitor::RAINFALL_PERIOD_DAYS;
 
         return [
             'rules' => [
-                self::rule('Recent rainfall', 'Estimated rain over the municipality area from CHIRPS daily data, requested through ClimateSERV.',
-                    'Total of '.$period.' complete consecutive days, averaged over a '.self::number($width).'° square (about '
-                        .self::number(round($width * self::KM_PER_DEGREE_LATITUDE, 1)).' km north–south) centred on the municipality boundary’s reference point. The window ends no later than the latest completed 5-day (pentad) period, allowing '
-                        .ChirpsRainfallService::PUBLICATION_LAG_DAYS.' days for publication, and must end within '.ClimateAutomaticMonitor::RAINFALL_LATEST_END_DAYS.' days of today.',
-                    $chirps, 'A satellite-and-gauge estimate for an area, not a rain-gauge reading for a parcel. Missing days are never counted as zero.'),
+                self::rule('Recent rainfall', 'Estimated rain around the municipality from Open-Meteo’s ECMWF daily data.',
+                    'Total of '.$period.' complete consecutive days for the model grid cell (about '.RecentRainfallService::GRID_KM
+                        .' km wide) at the municipality boundary’s reference point. The newest '.RecentRainfallService::SETTLING_DAYS
+                        .' days are left out while their values can still change. The window may move back up to '.RecentRainfallService::MAX_SHIFT_DAYS
+                        .' days to find complete data, and must end within '.ClimateAutomaticMonitor::RAINFALL_LATEST_END_DAYS.' days of today.',
+                    $recent, 'A weather-model estimate for an area, not a rain-gauge reading for a parcel. Local showers can be missed. Missing days are never counted as zero.'),
                 self::rule('Rainfall reference', 'What “normal” means for the same time of year.',
                     'The average '.$period.'-day total for the same calendar window in each of the previous '.$configured
-                        .' year(s) (configurable from 1 to 5). Every reference year must be complete.',
-                    $chirps, 'A short recent reference, not a 30-year climate normal.'),
+                        .' year(s) (configurable from 1 to 5). Every reference year must be complete and uses the same dataset.',
+                    $recent, 'A short recent reference, not a 30-year climate normal.'),
                 self::rule('Rainfall deficit prompt', 'Whether recent rain is well below the reference.',
                     'Prompt when 100 × (recent − reference) ÷ reference ≤ −'.self::number($thresholds['rainfall_deficit']).'%. Requires at least '
                         .ClimateAutomaticMonitor::MINIMUM_BASELINE_YEARS.' complete reference years.'.$baselineNote,
-                    $chirps, 'One area and one month. It does not say whether a particular field has enough water.'),
+                    $recent, 'One area and one month. It does not say whether a particular field has enough water.'),
                 self::rule('Hot weather prompt', 'The highest daily maximum temperature in the forecast.',
                     'Prompt when the '.ClimateAutomaticMonitor::FORECAST_DAYS.'-day forecast maximum is at least '.self::number($thresholds['temperature'])
                         .' °C, with all '.ClimateAutomaticMonitor::FORECAST_DAYS.' daily values present.',
@@ -246,12 +243,12 @@ final class EvidenceMethods
                     $forecast, 'Forecast rain is uncertain, especially for local showers.'),
                 self::rule('Current readings', 'When a stored reading is still used for prompts.',
                     'The forecast must have been fetched within '.ClimateAutomaticMonitor::MAX_AGE_HOURS['open_meteo'].' hours and cover today; the rainfall reading within '
-                        .ClimateAutomaticMonitor::MAX_AGE_HOURS['chirps'].' hours. Older or incomplete readings are shown as waiting, not as dry.',
+                        .ClimateAutomaticMonitor::MAX_AGE_HOURS['recent_rain'].' hours. Older or incomplete readings are shown as waiting, not as dry.',
                     null, 'A delayed source shows as missing evidence rather than as a normal reading.'),
                 self::rule('Refresh schedule', 'How often the server asks the sources for new readings.',
                     'Forecast: when the stored reading is older than '.(int) config('climate.sources.open_meteo.refresh_hours').' hours ('
-                        .(config('climate.sources.open_meteo.enabled', true) ? 'on' : 'off').'). Rainfall: older than '.(int) config('climate.sources.chirps.refresh_hours')
-                        .' hours ('.(config('climate.sources.chirps.enabled', true) ? 'on' : 'off').'). The jobs run from the server scheduler and only store evidence.',
+                        .(config('climate.sources.open_meteo.enabled', true) ? 'on' : 'off').'). Rainfall: older than '.(int) config('climate.sources.recent_rain.refresh_hours')
+                        .' hours ('.(config('climate.sources.recent_rain.enabled', true) ? 'on' : 'off').'). The jobs run from the server scheduler and only store evidence.',
                     null, 'If the scheduler stops, readings age and prompts stop rather than guessing.'),
                 self::rule('Office risk level', 'The level shown on the El Niño readiness map.',
                     'Entered by staff ('.implode(', ', ClimateRiskAssessment::LEVELS).') from a dated PAGASA reference or field review, with a review-by date. Never computed from the readings above.',
@@ -306,8 +303,7 @@ final class EvidenceMethods
             ['label' => 'Sentinel-2 Level-2A data and Scene Classification', 'url' => self::SENTINEL_DATA_URL, 'used_for' => 'NDVI, NDMI and cloud masking'],
             ['label' => 'Copernicus Data Space Statistical API', 'url' => self::SENTINEL_STATISTICS_URL, 'used_for' => 'Parcel averages and pixel counts'],
             ['label' => 'Copernicus Data Space quotas', 'url' => self::SENTINEL_QUOTAS_URL, 'used_for' => 'Provider request limits'],
-            ['label' => 'CHIRPS rainfall estimates (Climate Hazards Center)', 'url' => ChirpsRainfallService::PROVIDER_URL, 'used_for' => 'Recent rainfall and its reference'],
-            ['label' => 'ClimateSERV API (SERVIR)', 'url' => ChirpsRainfallService::API_URL, 'used_for' => 'CHIRPS area averages'],
+            ['label' => 'Open-Meteo historical weather (ECMWF)', 'url' => RecentRainfallService::PROVIDER_URL, 'used_for' => 'Recent rainfall and its reference'],
             ['label' => 'Open-Meteo forecast API', 'url' => self::OPEN_METEO_URL, 'used_for' => 'Heat and forecast-rain prompts'],
             ['label' => 'PAGASA El Niño / La Niña advisories', 'url' => self::PAGASA_ENSO_URL, 'used_for' => 'Official reference for office risk levels'],
         ];

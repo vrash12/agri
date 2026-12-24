@@ -34,10 +34,10 @@ class ClimateAutomaticMonitorTest extends TestCase
         $result = app(ClimateAutomaticMonitor::class)->summarize([]);
 
         $this->assertSame('waiting', $result['state']);
-        $this->assertSame('0 of 2 rainfall sources ready', $result['coverage']);
+        $this->assertSame('0 of 2 rainfall readings ready', $result['coverage']);
         $this->assertSame([], $result['signals']);
         $this->assertNull($result['sources']['open_meteo']['reading']);
-        $this->assertNull($result['sources']['chirps']['reading']);
+        $this->assertNull($result['sources']['recent_rain']['reading']);
         $this->assertStringContainsString('Missing data is not zero rainfall', $result['summary']);
         $this->assertStringContainsString('not an official El Niño or drought declaration', $result['limits']);
         $this->assertArrayNotHasKey('risk_level', $result);
@@ -48,14 +48,14 @@ class ClimateAutomaticMonitorTest extends TestCase
     public function test_current_complete_zero_rainfall_is_real_evidence_and_generates_inspection_prompts(): void
     {
         $evidence = ['open_meteo' => $this->weather(['value' => 0, 'metadata' => ['temperature_max_c' => 35]]),
-            'chirps' => $this->chirps(['value' => 0, 'anomaly_percent' => 999])];
+            'recent_rain' => $this->recentRain(['value' => 0, 'anomaly_percent' => 999])];
         $result = app(ClimateAutomaticMonitor::class)->summarize($evidence);
 
         $this->assertSame('attention', $result['state']);
         $this->assertSame('Check field conditions', $result['label']);
-        $this->assertSame('2 of 2 rainfall sources ready', $result['coverage']);
+        $this->assertSame('2 of 2 rainfall readings ready', $result['coverage']);
         $this->assertTrue($result['sources']['open_meteo']['usable']);
-        $this->assertTrue($result['sources']['chirps']['usable']);
+        $this->assertTrue($result['sources']['recent_rain']['usable']);
         $this->assertSame(0, $result['sources']['open_meteo']['reading']['value']);
         $this->assertSame(['Hot weather ahead', 'Little rain forecast', 'Recent rain below reference'], array_column($result['signals'], 'title'));
         $this->assertStringContainsString('0.0 mm', $result['signals'][1]['detail']);
@@ -102,18 +102,18 @@ class ClimateAutomaticMonitorTest extends TestCase
         yield 'forecast ended yesterday' => [['period_start' => '2026-10-12', 'period_end' => '2026-10-18']];
     }
 
-    #[DataProvider('unusableChirps')]
+    #[DataProvider('unusableRecentRain')]
     public function test_incomplete_or_outdated_historical_rainfall_cannot_trigger_an_inspection(array $changes): void
     {
-        $row = $this->chirps(array_replace_recursive(['value' => 0], $changes));
-        $result = app(ClimateAutomaticMonitor::class)->summarize(['chirps' => $row]);
+        $row = $this->recentRain(array_replace_recursive(['value' => 0], $changes));
+        $result = app(ClimateAutomaticMonitor::class)->summarize(['recent_rain' => $row]);
 
-        $this->assertFalse($result['sources']['chirps']['usable']);
+        $this->assertFalse($result['sources']['recent_rain']['usable']);
         $this->assertSame('waiting', $result['state']);
         $this->assertSame([], $result['signals']);
     }
 
-    public static function unusableChirps(): iterable
+    public static function unusableRecentRain(): iterable
     {
         yield 'missing rainfall' => [['value' => null]];
         yield 'negative rainfall' => [['value' => -1]];
@@ -131,10 +131,10 @@ class ClimateAutomaticMonitorTest extends TestCase
     #[DataProvider('incompleteBaselines')]
     public function test_missing_partial_or_zero_baselines_never_become_a_rainfall_deficit(array $changes): void
     {
-        $row = $this->chirps(array_replace_recursive(['value' => 0, 'anomaly_percent' => -100], $changes));
-        $result = app(ClimateAutomaticMonitor::class)->summarize(['chirps' => $row]);
+        $row = $this->recentRain(array_replace_recursive(['value' => 0, 'anomaly_percent' => -100], $changes));
+        $result = app(ClimateAutomaticMonitor::class)->summarize(['recent_rain' => $row]);
 
-        $this->assertTrue($result['sources']['chirps']['usable'], 'The dated rainfall total is still valid even without a comparison');
+        $this->assertTrue($result['sources']['recent_rain']['usable'], 'The dated rainfall total is still valid even without a comparison');
         $this->assertSame('monitoring', $result['state']);
         $this->assertSame([], $result['signals']);
     }
@@ -152,12 +152,12 @@ class ClimateAutomaticMonitorTest extends TestCase
 
     public function test_complete_reference_totals_override_a_conflicting_stored_anomaly(): void
     {
-        $result = app(ClimateAutomaticMonitor::class)->summarize(['chirps' => $this->chirps(['value' => 70, 'anomaly_percent' => 999])]);
+        $result = app(ClimateAutomaticMonitor::class)->summarize(['recent_rain' => $this->recentRain(['value' => 70, 'anomaly_percent' => 999])]);
         $this->assertSame('attention', $result['state']);
         $this->assertStringContainsString('30% less rain', $result['signals'][0]['detail']);
         $this->assertStringContainsString('3-year reference', $result['signals'][0]['detail']);
 
-        $result = app(ClimateAutomaticMonitor::class)->summarize(['chirps' => $this->chirps(['value' => 71, 'anomaly_percent' => -100])]);
+        $result = app(ClimateAutomaticMonitor::class)->summarize(['recent_rain' => $this->recentRain(['value' => 71, 'anomaly_percent' => -100])]);
         $this->assertSame('monitoring', $result['state']);
         $this->assertSame([], $result['signals']);
     }
@@ -180,10 +180,10 @@ class ClimateAutomaticMonitorTest extends TestCase
     {
         $result = app(ClimateAutomaticMonitor::class)->summarize([
             'open_meteo' => $this->weather(['fetched_at' => '2026-10-18T22:00:00+00:00']),
-            'chirps' => $this->chirps(['fetched_at' => '2026-10-17T10:00:00+00:00', 'period_start' => '2026-08-30', 'period_end' => '2026-09-28']),
+            'recent_rain' => $this->recentRain(['fetched_at' => '2026-10-17T10:00:00+00:00', 'period_start' => '2026-08-30', 'period_end' => '2026-09-28']),
         ]);
         $this->assertTrue($result['sources']['open_meteo']['usable']);
-        $this->assertTrue($result['sources']['chirps']['usable']);
+        $this->assertTrue($result['sources']['recent_rain']['usable']);
         $this->assertSame('monitoring', $result['state']);
 
         // After Manila midnight, the next day's full forecast is current even
@@ -205,7 +205,7 @@ class ClimateAutomaticMonitorTest extends TestCase
                 'temperature_days' => 7, 'temperature_max_c' => 30, 'is_stale' => false]], $changes);
     }
 
-    private function chirps(array $changes = []): array
+    private function recentRain(array $changes = []): array
     {
         return array_replace_recursive(['status' => 'available', 'context_current' => true, 'value' => 100,
             'baseline_value' => 100, 'anomaly_percent' => 0, 'period_start' => '2026-09-16', 'period_end' => '2026-10-15',

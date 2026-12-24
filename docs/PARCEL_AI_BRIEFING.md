@@ -35,7 +35,7 @@ briefing from saved evidence only:
 | Crop this season | `parcel_crop_seasons` row for the parcel/year/season whose numeric `municipality_id` matches the parcel owner, plus planted sections validated by `Land\ParcelCropSeasons::modalRows` | “No crop is recorded…”; sections needing review are reported as such |
 | Last field visit | latest current-context field check (`ParcelFieldAssessments`) and the stress monitor's validated stage/condition/water and follow-up | none, older than 14 days, or earlier parcel boundary/owner |
 | Satellite trend | `ParcelStressMonitor` trends over saved `ParcelSatelliteHistory` (NDVI, then EVI, then SAVI; NDMI noted when comparable). No satellite request is made | no comparable saved pictures, single/stale pictures |
-| Municipality weather and rainfall | existing 7-day Open-Meteo and 30-day CHIRPS readings rechecked by `ClimateAutomaticMonitor`; always labeled **Municipality-level, not measured at this parcel** | “Missing data is not zero rainfall” |
+| Municipality weather and rainfall | existing 7-day Open-Meteo and 30-day recent-rain readings rechecked by `ClimateAutomaticMonitor`; always labeled **Municipality-level, not measured at this parcel** | “Missing data is not zero rainfall” |
 | Harvest history | up to three latest `harvest_records` with this parcel, its current farmer and municipality, scoped through `MunicipalityAccess`; units kept separate | “This does not mean nothing was harvested” |
 | Suggested next step | the existing deterministic `ParcelStressMonitor` signals (field condition, water, flowering, inspection due, satellite decline, then municipality signals), then missing evidence, then `ParcelSuitability` review factors | — |
 

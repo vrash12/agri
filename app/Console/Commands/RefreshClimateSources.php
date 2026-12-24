@@ -12,7 +12,7 @@ use App\Modules\Climate\Application\ClimateRiskSourceRecorder;
 use App\Modules\Climate\Application\ParcelVegetationSnapshot;
 use App\Modules\Climate\Application\SatelliteIndex;
 use App\Modules\Climate\Application\SentinelImagery;
-use App\Modules\Climate\Infrastructure\ChirpsRainfallService;
+use App\Modules\Climate\Infrastructure\RecentRainfallService;
 use App\Modules\Climate\Infrastructure\WeatherForecastService;
 use App\Support\LocalTime;
 use Carbon\CarbonImmutable;
@@ -24,6 +24,12 @@ use Throwable;
 
 final class RefreshClimateSources extends Command
 {
+    /**
+     * Allow for the seconds a run takes. Without this, a reading saved just after
+     * a scheduled start still looked fresh at the next one and every other run was skipped.
+     */
+    private const SCHEDULE_TOLERANCE_MINUTES = 30;
+
     private int $satelliteRemaining = 0;
 
     private float $refreshDeadline = 0;
@@ -31,7 +37,7 @@ final class RefreshClimateSources extends Command
     private int $satelliteScanRemaining = 500;
 
     protected $signature = 'climate:refresh-sources
-        {--provider=* : Provider(s) to refresh: open-meteo, chirps, or sentinel2}
+        {--provider=* : Provider(s) to refresh: open-meteo, recent-rain, or sentinel2}
         {--municipality=* : Limit refresh to municipality IDs}
         {--batch-size= : Maximum municipalities in one scheduled run}
         {--force : Refresh even when the source is inside its normal freshness window}';
@@ -40,7 +46,7 @@ final class RefreshClimateSources extends Command
 
     public function handle(
         WeatherForecastService $weather,
-        ChirpsRainfallService $chirps,
+        RecentRainfallService $rainfall,
         ClimateRiskSourceRecorder $recorder,
         SentinelImagery $sentinel,
         ParcelVegetationSnapshot $vegetation
@@ -67,13 +73,13 @@ final class RefreshClimateSources extends Command
             return self::SUCCESS;
         }
         try {
-            return $this->refresh($providers, array_values(array_unique(array_map('intval', $rawIds))), $weather, $chirps, $recorder, $sentinel, $vegetation);
+            return $this->refresh($providers, array_values(array_unique(array_map('intval', $rawIds))), $weather, $rainfall, $recorder, $sentinel, $vegetation);
         } finally {
             $lock->release();
         }
     }
 
-    private function refresh(array $providers, array $ids, WeatherForecastService $weather, ChirpsRainfallService $chirps, ClimateRiskSourceRecorder $recorder, SentinelImagery $sentinel, ParcelVegetationSnapshot $vegetation): int
+    private function refresh(array $providers, array $ids, WeatherForecastService $weather, RecentRainfallService $rainfall, ClimateRiskSourceRecorder $recorder, SentinelImagery $sentinel, ParcelVegetationSnapshot $vegetation): int
     {
         $allMunicipalities = Municipality::query()->active()->whereHas('supervisingProvince', fn ($query) => $query->active())
             ->when($ids !== [], fn ($query) => $query->whereIn('id', $ids))
@@ -96,7 +102,7 @@ final class RefreshClimateSources extends Command
         $this->refreshDeadline = $deadline;
         $this->satelliteRemaining = min(50, max(1, (int) config('climate.sources.sentinel2.max_plots', 10)));
         $this->satelliteScanRemaining = 500;
-        $totals = ['open_meteo' => 0, 'chirps' => 0, 'sentinel2' => 0, 'skipped' => 0, 'failed' => 0];
+        $totals = ['open_meteo' => 0, 'recent_rain' => 0, 'sentinel2' => 0, 'skipped' => 0, 'failed' => 0];
         $providerTotals = array_fill_keys($activeProviders, $totals);
         foreach ($municipalities as $municipality) {
             if (microtime(true) >= $deadline) {
@@ -106,8 +112,8 @@ final class RefreshClimateSources extends Command
             $boundary = $municipality->activeBoundary;
             $coordinates = $boundary && is_numeric($boundary->centroid_lat) && is_numeric($boundary->centroid_lng)
                 ? ['latitude' => (float) $boundary->centroid_lat, 'longitude' => (float) $boundary->centroid_lng] : null;
-            if ($coordinates === null && array_intersect($activeProviders, ['open-meteo', 'chirps']) !== []) {
-                foreach (array_intersect($activeProviders, ['open-meteo', 'chirps']) as $provider) {
+            if ($coordinates === null && array_intersect($activeProviders, ['open-meteo', 'recent-rain']) !== []) {
+                foreach (array_intersect($activeProviders, ['open-meteo', 'recent-rain']) as $provider) {
                     $providerTotals[$provider]['skipped']++;
                 }
                 $this->line($municipality->name.': skipped (no active boundary reference point).');
@@ -116,8 +122,8 @@ final class RefreshClimateSources extends Command
             if (in_array('open-meteo', $activeProviders, true)) {
                 $this->refreshOpenMeteo($municipality, $coordinates, $weather, $recorder, $providerTotals['open-meteo']);
             }
-            if (in_array('chirps', $activeProviders, true) && microtime(true) < $deadline) {
-                $this->refreshChirps($municipality, $coordinates, $chirps, $recorder, $providerTotals['chirps']);
+            if (in_array('recent-rain', $activeProviders, true) && microtime(true) < $deadline) {
+                $this->refreshRecentRain($municipality, $coordinates, $rainfall, $recorder, $providerTotals['recent-rain']);
             }
             if (in_array('sentinel2', $activeProviders, true) && microtime(true) < $deadline) {
                 $this->refreshSentinel($municipality, $sentinel, $vegetation, $recorder, $providerTotals['sentinel2']);
@@ -134,10 +140,10 @@ final class RefreshClimateSources extends Command
             }
         }
 
-        $this->line(sprintf('Climate source refresh complete: Open-Meteo %d, CHIRPS %d, Sentinel-2 %d, skipped %d, failed %d.',
-            $totals['open_meteo'], $totals['chirps'], $totals['sentinel2'], $totals['skipped'], $totals['failed']));
+        $this->line(sprintf('Climate source refresh complete: Open-Meteo %d, recent rainfall %d, Sentinel-2 %d, skipped %d, failed %d.',
+            $totals['open_meteo'], $totals['recent_rain'], $totals['sentinel2'], $totals['skipped'], $totals['failed']));
 
-        return $totals['failed'] > 0 && $totals['open_meteo'] + $totals['chirps'] + $totals['sentinel2'] === 0
+        return $totals['failed'] > 0 && $totals['open_meteo'] + $totals['recent_rain'] + $totals['sentinel2'] === 0
             ? self::FAILURE : self::SUCCESS;
     }
 
@@ -169,10 +175,10 @@ final class RefreshClimateSources extends Command
     {
         $requested = collect($this->option('provider'))->map(fn ($provider) => strtolower(trim((string) $provider)))->unique()->values()->all();
         if ($requested !== []) {
-            return array_diff($requested, ['open-meteo', 'chirps', 'sentinel2']) === [] ? $requested : [];
+            return array_diff($requested, ['open-meteo', 'recent-rain', 'sentinel2']) === [] ? $requested : [];
         }
 
-        return ['open-meteo', 'chirps'];
+        return ['open-meteo', 'recent-rain'];
     }
 
     private function refreshOpenMeteo(Municipality $municipality, ?array $coordinates, WeatherForecastService $weather, ClimateRiskSourceRecorder $recorder, array &$totals): void
@@ -222,38 +228,33 @@ final class RefreshClimateSources extends Command
         }
     }
 
-    private function refreshChirps(Municipality $municipality, ?array $coordinates, ChirpsRainfallService $chirps, ClimateRiskSourceRecorder $recorder, array &$totals): void
+    private function refreshRecentRain(Municipality $municipality, ?array $coordinates, RecentRainfallService $rainfall, ClimateRiskSourceRecorder $recorder, array &$totals): void
     {
-        if (! config('climate.sources.chirps.enabled', true) || $coordinates === null || (! $this->option('force') && $this->fresh($municipality, 'chirps', 'rainfall_30d'))) {
+        if (! config('climate.sources.recent_rain.enabled', true) || $coordinates === null || (! $this->option('force') && $this->fresh($municipality, 'open_meteo', 'rainfall_30d'))) {
             return;
         }
         try {
-            $reading = $chirps->forMunicipality($municipality, $coordinates, true);
-            if (! ($reading['available'] ?? false)) {
-                // CHIRPS preliminary data has a normal reporting delay. Keep
-                // that state visible without making the scheduler look broken.
-                $recorder->municipality($municipality, 'chirps', 'rainfall_30d', [
-                    'observed_on' => LocalTime::now()->toDateString(),
-                    'status' => 'unavailable',
-                    'source_label' => 'CHIRPS reference-area rainfall',
-                    'source_url' => 'https://climateserv2.servirglobal.net/develop-api',
-                    'metadata' => ['message' => $reading['status_message'] ?? 'CHIRPS has not returned a usable period yet.', 'coverage_complete' => false, 'reference_point' => true, 'dataset' => 'climateserv-chirps-0'],
+            $reading = $rainfall->forCoordinates($coordinates);
+            $source = ['source_label' => 'Open-Meteo recent rainfall estimate', 'source_url' => RecentRainfallService::PROVIDER_URL];
+            if (! $reading['available']) {
+                // Incomplete days stay visible as missing evidence, never as zero rainfall.
+                $recorder->municipality($municipality, 'open_meteo', 'rainfall_30d', $source + [
+                    'observed_on' => LocalTime::now()->toDateString(), 'status' => 'unavailable',
+                    'metadata' => ['message' => $reading['status_message'], 'coverage_complete' => false, 'reference_point' => true, 'dataset' => RecentRainfallService::DATASET],
                 ]);
                 $totals['skipped']++;
 
                 return;
             }
-            $recorder->municipality($municipality, 'chirps', 'rainfall_30d', [
+            $recorder->municipality($municipality, 'open_meteo', 'rainfall_30d', $source + [
                 'observed_on' => $reading['observed_on'], 'period_start' => $reading['period_start'], 'period_end' => $reading['period_end'],
                 'value' => $reading['rainfall_mm'], 'baseline_value' => $reading['baseline_mm'], 'anomaly_percent' => $reading['anomaly_percent'],
-                'fetched_at' => $reading['fetched_at'],
-                'unit' => 'mm', 'status' => ($reading['is_stale'] ?? false) ? 'partial' : 'available', 'source_label' => 'CHIRPS reference-area rainfall',
-                'source_url' => $reading['source_url'],
-                'metadata' => ['period_days' => 30, 'baseline_years' => $reading['baseline_years'], 'days_available' => $reading['days_available'],
+                'fetched_at' => $reading['fetched_at'], 'unit' => 'mm', 'status' => 'available',
+                'metadata' => ['period_days' => RecentRainfallService::PERIOD_DAYS, 'baseline_years' => $reading['baseline_years'], 'days_available' => $reading['days_available'],
                     'baseline_years_requested' => $reading['baseline_years_requested'], 'coverage_complete' => $reading['coverage_complete'],
-                    'reference_point' => true, 'dataset' => $reading['dataset'], 'is_stale' => (bool) ($reading['is_stale'] ?? false), 'message' => $reading['status_message']],
+                    'reference_point' => true, 'dataset' => RecentRainfallService::DATASET, 'is_stale' => false, 'message' => $reading['status_message']],
             ]);
-            $totals['chirps']++;
+            $totals['recent_rain']++;
         } catch (Throwable $exception) {
             report($exception);
             $totals['failed']++;
@@ -381,13 +382,13 @@ final class RefreshClimateSources extends Command
         if (! Schema::hasTable('climate_risk_source_readings')) {
             return false;
         }
-        $hours = $provider === 'open_meteo'
-            ? (int) config('climate.sources.open_meteo.refresh_hours', 6)
-            : ($provider === 'chirps' ? (int) config('climate.sources.chirps.refresh_hours', 24) : (int) config('climate.sources.sentinel2.refresh_hours', 168));
+        $hours = $metric === 'rainfall_30d'
+            ? (int) config('climate.sources.recent_rain.refresh_hours', 24)
+            : (int) config('climate.sources.open_meteo.refresh_hours', 6);
 
         return ClimateRiskSourceReading::query()->where('municipality_id', $municipality->getKey())->where('provider', $provider)
             ->where('metric', $metric)->whereNull('farm_plot_id')
             ->where('metadata->context_fingerprint', ClimateEvidenceContext::municipality($municipality))
-            ->where('fetched_at', '>=', now()->subHours(max(1, $hours)))->exists();
+            ->where('fetched_at', '>=', now()->subMinutes(max(1, $hours) * 60 - self::SCHEDULE_TOLERANCE_MINUTES))->exists();
     }
 }

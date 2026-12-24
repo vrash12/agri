@@ -22,7 +22,7 @@ final class ClimateAutomaticMonitor
     public const MINIMUM_BASELINE_YEARS = 3;
 
     /** A reading fetched longer ago than this many hours is treated as older evidence. */
-    public const MAX_AGE_HOURS = ['open_meteo' => 12, 'chirps' => 48];
+    public const MAX_AGE_HOURS = ['open_meteo' => 12, 'recent_rain' => 48];
 
     /** @return array{temperature: float, forecast_rain: float, rainfall_deficit: float} */
     public static function thresholds(): array
@@ -35,7 +35,7 @@ final class ClimateAutomaticMonitor
     public function summarize(array $evidence): array
     {
         $weather = $this->source($evidence['open_meteo'] ?? null, 'open_meteo');
-        $rainfall = $this->source($evidence['chirps'] ?? null, 'chirps');
+        $rainfall = $this->source($evidence['recent_rain'] ?? null, 'recent_rain');
         $thresholds = self::thresholds();
         $signals = [];
         if ($weather['usable']) {
@@ -65,7 +65,7 @@ final class ClimateAutomaticMonitor
                 if ($percent <= -$thresholds['rainfall_deficit']) {
                     $signals[] = ['title' => 'Recent rain below reference',
                         'detail' => number_format(abs($percent), 0).'% less rain than the same period in the '.$years.'-year reference. Verify local conditions.',
-                        'source' => 'CHIRPS rainfall estimate', 'date' => $this->date($row['period_end'])];
+                        'source' => 'Open-Meteo rainfall estimate', 'date' => $this->date($row['period_end'])];
                 }
             }
         }
@@ -82,8 +82,8 @@ final class ClimateAutomaticMonitor
                 'monitoring' => 'No monitoring trigger was found in the available readings. Continue routine field checks.',
                 default => 'Automatic checks need complete, recent readings for this area. Missing data is not zero rainfall.',
             },
-            'signals' => $signals, 'sources' => ['open_meteo' => $weather, 'chirps' => $rainfall],
-            'coverage' => $usable.' of 2 rainfall sources ready',
+            'signals' => $signals, 'sources' => ['open_meteo' => $weather, 'recent_rain' => $rainfall],
+            'coverage' => $usable.' of 2 rainfall readings ready',
             'limits' => 'These are inspection prompts, not an official El Niño or drought declaration. Confirm crop stage, irrigation and conditions on the farm.',
             'thresholds' => $thresholds,
         ];
@@ -114,7 +114,7 @@ final class ClimateAutomaticMonitor
             $start = CarbonImmutable::parse($row['period_start'], 'UTC')->startOfDay();
             $end = CarbonImmutable::parse($row['period_end'], 'UTC')->startOfDay();
             $today = CarbonImmutable::parse(LocalTime::now()->toDateString(), 'UTC');
-            $maxAge = $provider === 'open_meteo' ? self::MAX_AGE_HOURS['open_meteo'] : self::MAX_AGE_HOURS['chirps'];
+            $maxAge = self::MAX_AGE_HOURS[$provider];
             $stale = $fetched->gt(now()->utc()->addMinutes(5)) || $fetched->lt(now()->utc()->subHours($maxAge)) || ($row['metadata']['is_stale'] ?? false);
             if ($provider === 'open_meteo') {
                 $complete = $start->addDays(self::FORECAST_DAYS - 1)->equalTo($end) && $start->lte($today) && $end->gte($today)

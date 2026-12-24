@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\ClimateRiskSourceReading;
 use App\Models\FarmPlot;
 use App\Models\Municipality;
+use App\Modules\Climate\Application\ClimateAutomaticMonitor;
 use App\Modules\Climate\Application\ClimateRefreshStatus;
 use App\Modules\Climate\Application\ClimateRiskSourceRecorder;
+use App\Modules\Climate\Infrastructure\RecentRainfallService;
 use App\Modules\Climate\Infrastructure\WeatherForecastService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
@@ -15,6 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 class RefreshClimateSourcesTest extends TestCase
@@ -23,7 +26,7 @@ class RefreshClimateSourcesTest extends TestCase
     {
         parent::setUp();
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'cache.default' => 'array',
-            'climate.sources.open_meteo.enabled' => true, 'climate.sources.chirps.enabled' => true,
+            'climate.sources.open_meteo.enabled' => true, 'climate.sources.recent_rain.enabled' => true,
             'climate.sources.sentinel2.enabled' => false, 'climate.refresh_batch_size' => 100]);
         DB::purge('sqlite');
         DB::setDefaultConnection('sqlite');
@@ -55,6 +58,69 @@ class RefreshClimateSourcesTest extends TestCase
         $this->weather([1, 2, 3]);
         $this->artisan('climate:refresh-sources', ['--provider' => ['open-meteo']])->assertSuccessful();
         $this->artisan('climate:refresh-sources', ['--provider' => ['open-meteo']])->assertSuccessful();
+    }
+
+    public function test_readings_saved_just_after_a_scheduled_start_are_refreshed_at_the_next_one(): void
+    {
+        $this->weather([1, 1]);
+        $run = fn () => $this->artisan('climate:refresh-sources', ['--provider' => ['open-meteo'], '--municipality' => ['1']])->assertSuccessful();
+        $start = now()->toImmutable();
+        $this->travelTo($start->addSeconds(20));
+        $run();
+        $this->travelTo($start->addHours(3));
+        $run();
+        $this->travelTo($start->addHours(6)->addSeconds(5));
+        $run();
+    }
+
+    public function test_recent_rain_is_stored_daily_beside_the_forecast_and_reaches_the_monitor(): void
+    {
+        $this->weather([1]);
+        $this->rain([1, 1], ['available' => true, 'status_message' => null, 'observed_on' => '2026-10-17', 'period_start' => '2026-09-18',
+            'period_end' => '2026-10-17', 'rainfall_mm' => 40.0, 'baseline_mm' => 100.0, 'anomaly_percent' => -60.0, 'baseline_years' => 3,
+            'baseline_years_requested' => 3, 'days_available' => 30, 'coverage_complete' => true, 'fetched_at' => now()->toIso8601String()]);
+        $this->artisan('climate:refresh-sources', ['--municipality' => ['1']])->assertSuccessful();
+        $this->assertSame(['forecast_7d', 'rainfall_30d'], ClimateRiskSourceReading::orderBy('metric')->pluck('metric')->all());
+        $reading = ClimateRiskSourceReading::where('metric', 'rainfall_30d')->firstOrFail();
+        $this->assertSame(['open_meteo', 'available', 40.0, 100.0], [$reading->provider, $reading->status, $reading->value, $reading->baseline_value]);
+        $this->assertSame('open-meteo-ecmwf-ifs', $reading->metadata['dataset']);
+        $this->assertSame(1, app(ClimateRefreshStatus::class)->read('recent-rain')['counts']['recent_rain']);
+
+        $row = $reading->only(['period_start', 'period_end', 'value', 'baseline_value', 'status', 'metadata', 'fetched_at']) + ['context_current' => true];
+        $result = app(ClimateAutomaticMonitor::class)->summarize(['recent_rain' => $row]);
+        $this->assertTrue($result['sources']['recent_rain']['usable']);
+        $this->assertStringContainsString('60% less rain', $result['signals'][0]['detail']);
+
+        $this->travel(2)->hours();
+        $this->artisan('climate:refresh-sources', ['--provider' => ['recent-rain'], '--municipality' => ['1']])->assertSuccessful();
+        $this->travel(22)->hours();
+        $this->artisan('climate:refresh-sources', ['--provider' => ['recent-rain'], '--municipality' => ['1']])->assertSuccessful();
+    }
+
+    public function test_incomplete_recent_rain_is_recorded_as_missing_and_never_as_zero(): void
+    {
+        $this->rain([1], ['available' => false, 'status_message' => 'Waiting for 30 complete daily rainfall estimates.']);
+        $this->artisan('climate:refresh-sources', ['--provider' => ['recent-rain'], '--municipality' => ['1']])->assertSuccessful();
+        $reading = ClimateRiskSourceReading::firstOrFail();
+        $this->assertSame('unavailable', $reading->status);
+        $this->assertNull($reading->value);
+        $this->assertFalse($reading->metadata['coverage_complete']);
+    }
+
+    public function test_a_rainfall_outage_is_reported_and_keeps_the_last_reading(): void
+    {
+        $mock = Mockery::mock(RecentRainfallService::class);
+        $mock->shouldReceive('forCoordinates')->once()->andThrow(new RuntimeException('Synthetic outage'));
+        $this->app->instance(RecentRainfallService::class, $mock);
+        $this->artisan('climate:refresh-sources', ['--provider' => ['recent-rain'], '--municipality' => ['1']])->assertFailed();
+        $this->assertSame(0, ClimateRiskSourceReading::count());
+        $this->assertSame('needs_review', app(ClimateRefreshStatus::class)->read('recent-rain')['state']);
+    }
+
+    public function test_the_retired_rainfall_provider_is_refused(): void
+    {
+        $this->artisan('climate:refresh-sources', ['--provider' => ['chirps']])->assertFailed();
+        $this->assertSame(0, ClimateRiskSourceReading::count());
     }
 
     public function test_boundary_reference_change_refreshes_even_inside_normal_window(): void
@@ -233,6 +299,14 @@ class RefreshClimateSourcesTest extends TestCase
     public static function changedPlotContexts(): array
     {
         return ['boundary' => ['boundary'], 'owner' => ['owner']];
+    }
+
+    private function rain(array $ids, array $reading): void
+    {
+        $mock = Mockery::mock(RecentRainfallService::class);
+        $mock->shouldReceive('forCoordinates')->times(count($ids))
+            ->withArgs(fn (array $coordinates) => $coordinates === ['latitude' => 15.5, 'longitude' => 120.5])->andReturn($reading);
+        $this->app->instance(RecentRainfallService::class, $mock);
     }
 
     private function weather(array $ids, ?array $forecast = null): void

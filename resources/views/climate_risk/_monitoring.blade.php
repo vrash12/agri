@@ -1,6 +1,6 @@
 @php
   $forecast = $monitoring['sources']['open_meteo'];
-  $rain = $monitoring['sources']['chirps'];
+  $rain = $monitoring['sources']['recent_rain'];
   $dateLabel = fn($value) => $value ? \Carbon\CarbonImmutable::parse($value)->format('M j, Y') : '—';
   $timeLabel = fn($value) => $value ? \Carbon\CarbonImmutable::parse($value)->setTimezone('Asia/Manila')->format('M j, g:i A') : null;
 @endphp
@@ -36,7 +36,7 @@
       </details>
     </article>
     <article class="climate-source-card">
-      <span class="climate-source-kicker">CHIRPS · complete 30-day period</span><h3>Recent rain</h3>
+      <span class="climate-source-kicker">Open-Meteo · complete 30-day period</span><h3>Recent rain</h3>
       @if($rain['usable'])
         <strong>{{ number_format($rain['reading']['value'], 1) }} <span>mm estimated rain</span></strong>
         @php($reference = $rain['reading']['baseline_value'] ?? null)
@@ -46,10 +46,10 @@
         @else<p>A complete rainfall reference is not available yet.</p>@endif
         <small>{{ $dateLabel($rain['reading']['period_start']) }}–{{ $dateLabel($rain['reading']['period_end']) }}<br>Updated {{ $timeLabel($rain['reading']['fetched_at']) }}</small>
       @else
-        <strong class="climate-source-empty">{{ $rain['label'] }}</strong><p>Rainfall estimates arrive after a reporting delay. A complete period is required.</p>
+        <strong class="climate-source-empty">{{ $rain['label'] }}</strong><p>A complete 30-day period is needed. Missing days are never counted as zero rain.</p>
         @if($rain['reading'])<small>Last received {{ $timeLabel($rain['reading']['fetched_at'] ?? null) ?? '—' }}</small>@endif
       @endif
-      <small>Reference-point area estimate; rainfall can differ across farms.</small>
+      <small>Weather-model estimate for the area around the municipality’s reference point, not a rain-gauge reading. Rain can differ across farms.</small>
     </article>
     <article class="climate-source-card">
       <span class="climate-source-kicker">Sentinel-2 · parcel checks</span><h3>Inspect vegetation</h3>
@@ -64,7 +64,7 @@
     <details><summary>How automatic checks work</summary>
       <p>Weather refreshes every {{ config('climate.sources.open_meteo.refresh_hours', 6) }} hours; rainfall is checked daily. Readings are reused between refreshes. Opening this page does not start a satellite check.</p>
       <p>A field-check prompt appears for a forecast high of at least {{ $monitoring['thresholds']['temperature'] }}°C, less than {{ $monitoring['thresholds']['forecast_rain'] }} mm forecast rain in seven days, or at least {{ $monitoring['thresholds']['rainfall_deficit'] }}% less rain than a complete reference. These planning thresholds are not official drought categories.</p>
-      @foreach(['open_meteo' => 'Weather', 'chirps' => 'Rainfall'] as $provider => $label)
+      @foreach(['open_meteo' => 'Weather', 'recent_rain' => 'Rainfall'] as $provider => $label)
         <small>{{ $label }} refresh: {{ $timeLabel($refreshStatus[$provider]['finished_at'] ?? null) ?? 'No completed run recorded yet' }}
           @if(($refreshStatus[$provider]['state'] ?? null) === 'needs_review')
             · some readings need another check
@@ -72,7 +72,7 @@
         </small>
       @endforeach
       <p>Automatic refresh requires the hosting scheduler. Missing readings stay marked as unavailable. Office assessments below are verified by authorized staff.</p>
-      <div class="module-actions"><a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener noreferrer">Forecast source</a><a href="https://climateserv.servirglobal.net/" target="_blank" rel="noopener noreferrer">Rainfall source</a></div>
+      <div class="module-actions"><a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener noreferrer">Forecast source</a><a href="{{ \App\Modules\Climate\Infrastructure\RecentRainfallService::PROVIDER_URL }}" target="_blank" rel="noopener noreferrer">Rainfall source</a></div>
     </details>
   </div>
 </section>

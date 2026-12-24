@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Cache;
 /** Operational timestamps and aggregate counts only; never a claim that cron is installed. */
 final class ClimateRefreshStatus
 {
-    private const PROVIDERS = ['open-meteo', 'chirps', 'sentinel2'];
+    private const PROVIDERS = ['open-meteo', 'recent-rain', 'sentinel2'];
 
     public function started(string $provider): void
     {
@@ -26,7 +26,7 @@ final class ClimateRefreshStatus
         }
         $prior = $this->read($provider) ?? [];
         $safe = [];
-        foreach (['open_meteo', 'chirps', 'sentinel2', 'skipped', 'failed'] as $key) {
+        foreach (['open_meteo', 'recent_rain', 'sentinel2', 'skipped', 'failed'] as $key) {
             $safe[$key] = max(0, (int) ($totals[$key] ?? 0));
         }
         Cache::put($this->key($provider), ['state' => $safe['failed'] > 0 ? 'needs_review' : 'finished',

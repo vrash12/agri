@@ -20,13 +20,13 @@ Artisan commands and route names remain the application/persistence adapters.
 | `Land` | Parcel/crop seasons, crop geometry, administrative-boundary references/imports and explicit sample-map setup |
 | `Agriculture` | Assistance coverage, release quantity/import rules, distribution sheets, release-to-harvest projection and direct harvest writes |
 | `AnimalHealth` | Animal-service validation, form options and multi-animal service recording |
-| `Climate` | Office climate assessments, source readings, satellite summaries/budgets, Sentinel processing, weather and CHIRPS clients |
+| `Climate` | Office climate assessments, source readings, satellite summaries/budgets, Sentinel processing, forecast and recent-rainfall clients |
 | `Assistant` | Identity, intent, conversation/context, reviewed knowledge retrieval, grounded help, provider budget and the help-generation agent |
 | `Reporting` | Dashboard aggregates and authorized local Assistant reports across the existing shared read models |
 | `Messaging` | Farmer ↔ municipal office conversations, read markers and LGU announcements (December 7, local; declared dependency `Farmers\Application\FarmerIdentifier`). See [messaging](FARMER_LGU_MESSAGING.md) |
 
 Each module exposes application services under `App\Modules\<Module>\Application`.
-Provider-specific weather/CHIRPS clients and the AI agent live in their owning
+Provider-specific forecast/rainfall clients and the AI agent live in their owning
 module's `Infrastructure` directory. New cross-module work should consume an
 existing approved application API or a narrow `Contracts` interface. Do not reach
 into another module's Infrastructure directory. `ModuleMap::IMPORTS` records the

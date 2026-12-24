@@ -61,7 +61,7 @@ final class UsageMetricsServiceProvider extends ServiceProvider
             $host === 'identity.dataspace.copernicus.eu' => 'sentinel-auth',
             $host === 'maps.googleapis.com' && $path === '/maps/api/staticmap' => 'google-static',
             in_array($host, ['api.open-meteo.com', 'customer-api.open-meteo.com'], true) => 'open-meteo',
-            $host === 'climateserv.servirglobal.net' => 'chirps',
+            $host === 'archive-api.open-meteo.com' => 'recent-rain',
             default => null,
         };
     }

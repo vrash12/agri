@@ -88,12 +88,13 @@ final class ClimateRiskDashboard
         if (! Schema::hasTable('climate_risk_source_readings')
             || ! $this->access->scopeMunicipalities(Municipality::query()->active()
                 ->whereHas('supervisingProvince', fn (Builder $query) => $query->active()), $user)->whereKey($municipality->getKey())->exists()) {
-            return ['open_meteo' => null, 'chirps' => null, 'sentinel2' => null];
+            return ['open_meteo' => null, 'recent_rain' => null, 'sentinel2' => null];
         }
 
         $result = [];
         $context = ClimateEvidenceContext::municipality($municipality);
-        foreach (['open_meteo' => 'forecast_7d', 'chirps' => 'rainfall_30d', 'sentinel2' => 'ndvi'] as $provider => $metric) {
+        foreach (['open_meteo' => ['open_meteo', 'forecast_7d'], 'recent_rain' => ['open_meteo', 'rainfall_30d'],
+            'sentinel2' => ['sentinel2', 'ndvi']] as $slot => [$provider, $metric]) {
             // Each source reads one bounded row. Moved/deleted plots cannot
             // leave their former office a stale vegetation snapshot.
             $query = ClimateRiskSourceReading::query()->where('municipality_id', $municipality->getKey())
@@ -105,14 +106,14 @@ final class ClimateRiskDashboard
                 $query->whereNull('farm_plot_id');
             }
             $row = $query->first();
-            $result[$provider] = $row?->only([
+            $result[$slot] = $row?->only([
                 'provider', 'metric', 'observed_on', 'period_start', 'period_end', 'value', 'baseline_value',
                 'anomaly_percent', 'unit', 'status', 'source_label', 'source_url', 'metadata', 'fetched_at',
             ]);
             if ($row) {
                 $expected = $provider === 'sentinel2'
                     ? ($row->farmPlot ? ClimateEvidenceContext::plot($row->farmPlot) : null) : $context;
-                $result[$provider]['context_current'] = $expected !== null && hash_equals($expected, (string) ($row->metadata['context_fingerprint'] ?? ''));
+                $result[$slot]['context_current'] = $expected !== null && hash_equals($expected, (string) ($row->metadata['context_fingerprint'] ?? ''));
             }
         }
 

@@ -146,8 +146,9 @@ data-preservation and rainfall checks passed; map/NDVI visual checks remain pend
 See [El Niño readiness](docs/EL_NINO_READINESS.md).
 
 Automated evidence refresh is available through scheduled source snapshots:
-Open-Meteo forecasts run every six hours and CHIRPS recent-rainfall/reference
-comparisons run daily. Copernicus Sentinel-2 remains on-demand by default to
+Open-Meteo forecasts run every six hours and recent-rainfall/reference
+comparisons run daily. Recent rain moved from CHIRPS to Open-Meteo history on
+December 24, 2026 (local, not deployed) after the CHIRPS feed stopped. Copernicus Sentinel-2 remains on-demand by default to
 protect processing quotas, with a separately capped opt-in command. These
 snapshots support staff review and never create a risk assessment or mark a
 parcel affected. See [automated climate evidence](docs/CLIMATE_AUTOMATED_SOURCES.md).

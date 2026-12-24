@@ -109,7 +109,7 @@
                     'title' => 'Weather & rainfall evidence', 'summary' => 'Plan around forecasts and official advisories.',
                     'items' => [
                         'Read municipality-level forecasts and agriculture guidance, with direct links to official PAGASA bulletins.',
-                        'Review dated Open-Meteo forecasts and CHIRPS recent-rainfall comparisons where source coverage is available.',
+                        'Review dated Open-Meteo forecasts and recent-rainfall comparisons where source coverage is available.',
                         'Keep source dates and unavailable data visible. Municipality forecasts are not measurements taken on an individual farm.',
                     ],
                 ],

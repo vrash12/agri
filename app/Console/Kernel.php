@@ -29,7 +29,7 @@ class Kernel extends ConsoleKernel
         // from its existing cron entry.
         $schedule->command('climate:refresh-sources --provider=open-meteo')
             ->everySixHours()->withoutOverlapping(20)->runInBackground();
-        $schedule->command('climate:refresh-sources --provider=chirps')
+        $schedule->command('climate:refresh-sources --provider=recent-rain')
             ->dailyAt('03:15')->withoutOverlapping(30)->runInBackground();
         // Archive last month's period reports in the app (aggregates only, never
         // emailed). Re-running a month adds nothing, so a missed day is harmless.

@@ -18,7 +18,7 @@ No crop geometry, planted area, harvest attribution or official drought assessme
 - `ParcelFieldAssessments` is the Climate module's append-only persistence API. It reauthorizes the current account inside the write transaction, locks municipality/farmer/parcel in that order and rejects stale parcel/context/season versions.
 - `ParcelSuitability` and `ParcelStressMonitor` are deterministic evidence interpreters. Missing, expired or incompatible evidence cannot become a zero reading or a reassuring result.
 - `ParcelSatelliteHistory` retains only bounded summaries from already completed satellite statistics: at most 90 dates per index for 90 days. Different ownership, boundaries, credentials, grids, processing code or settings do not mix comparison series. No raw provider payload, image or coordinates are stored in this history.
-- Guidance pages make no external requests. Existing scheduled weather/CHIRPS refreshes and opt-in Sentinel budgets remain unchanged. The server-rendered interface and inline SVG charts require no new service, SDK or CDN.
+- Guidance pages make no external requests. Existing scheduled weather/rainfall refreshes and opt-in Sentinel budgets remain unchanged. The server-rendered interface and inline SVG charts require no new service, SDK or CDN.
 - `parcel_field_assessments` is the only new table. Field evidence and visit notes remain internal; safe audit metadata records categorical changes without copying narrative notes.
 
 ## Deployment and verification
